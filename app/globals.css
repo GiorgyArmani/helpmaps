@@ -9023,6 +9023,108 @@ fieldset.fieldset {
   }
 }
 
+/* ── El video (`features/video`) ─────────────────────────────────────────────
+   La miniatura reserva el 16:9 antes de llegar, y el reproductor entra encima de ella al
+   tocar: ni salto ni hueco en blanco. */
+.pv {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.pv-img,
+.pv-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.pv-img {
+  object-fit: cover;
+}
+
+.pv-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--t-tap) var(--ease);
+}
+
+.pv-play-ic {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding-left: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--e-3);
+  transition: transform var(--t-tap) var(--ease);
+}
+
+.pv-play:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.pv-play:hover .pv-play-ic {
+  transform: scale(1.06);
+}
+
+.pv-play:active .pv-play-ic {
+  transform: scale(0.96);
+}
+
+.pv-play:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+}
+
+/* El aviso del video: la tarjeta del aviso de cookies, más ancha y con el video arriba a
+   sangre. */
+.va {
+  max-width: 440px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.va-body {
+  padding: 16px var(--gut) var(--gut);
+}
+
+.va-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.va-text {
+  margin: 0 0 16px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--mut-track);
+  text-wrap: pretty;
+}
+
+.va-close:hover {
+  background: var(--accent);
+  filter: brightness(0.94);
+}
+
 /* «Cookies» en los pies es un botón que tiene que parecer el enlace de al lado. Con
    `:where` no pesa nada, así que `.small`, `.mut`, `.entry-foot-link` o `.note-link` ganan
    solos y no hay que repetir su estilo aquí. */

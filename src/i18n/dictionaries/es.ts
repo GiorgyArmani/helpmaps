@@ -840,6 +840,15 @@ const es = {
   "homeB.orgBody": "Si conoces un refugio, centro de acopio, comedor, hospital u otra iniciativa que todavía no aparece, puedes agregarla al mapa.",
   "homeB.orgBody2": "Y si formas parte de una iniciativa o estás al frente de un refugio, también puedes registrarla y gestionar su perfil.",
   "homeB.orgFine": "Siempre será gratis y revisamos cada punto antes de publicarlo.",
+
+  // El video del premio (src/features/video).
+  "video.title": "¡Ganamos en el concurso Ideas del IESA!",
+  "video.text": "{platform} obtuvo el 3.er lugar en la categoría Digital y el premio VeneEmergencia. Mira el video y compártelo para que más gente lo conozca.",
+  "video.play": "Reproducir el video",
+  "video.share": "Compartir",
+  "video.copied": "Enlace copiado",
+  "video.close": "Cerrar",
+  "video.shareText": "Mira el video de HelpMaps, 3.er lugar Digital en el concurso Ideas del IESA y premio VeneEmergencia:",
   "home.demo.note": "",
   "home.demo.near": "Cerca de ti",
   "home.demo.p1": "Comedor San José",

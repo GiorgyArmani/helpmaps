@@ -28,6 +28,15 @@ const pt: Partial<Dict> = {
   "error.generic": "Algo deu errado. Tente de novo.",
   "error.network": "Sem conexão. Verifique o sinal e tente de novo.",
 
+  // O vídeo do prêmio (src/features/video).
+  "video.title": "Ganhamos no concurso Ideas do IESA!",
+  "video.text": "{platform} conquistou o 3º lugar na categoria Digital e o prêmio VeneEmergencia. Assista ao vídeo e compartilhe para que mais gente conheça.",
+  "video.play": "Reproduzir o vídeo",
+  "video.share": "Compartilhar",
+  "video.copied": "Link copiado",
+  "video.close": "Fechar",
+  "video.shareText": "Assista ao vídeo do HelpMaps, 3º lugar Digital no concurso Ideas do IESA e prêmio VeneEmergencia:",
+
   "map.searchPlaceholder": "Busque um lugar, água, comida…",
   "map.myLocation": "Minha localização",
   "map.pointsCount": "{n} pontos",

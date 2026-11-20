@@ -9,6 +9,7 @@ import { SiteProvider } from "@/features/app/SiteProvider";
 import ServiceWorkerRegister from "@/features/app/ServiceWorkerRegister";
 import Analytics from "@/features/app/Analytics";
 import CookieConsent from "@/features/consent/CookieConsent";
+import VideoAnnouncement from "@/features/video/VideoAnnouncement";
 import RecoveryRedirect from "@/features/account/RecoveryRedirect";
 import PendingInviteRedirect from "@/features/account/PendingInviteRedirect";
 
@@ -147,6 +148,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <I18nProvider initial={site.language.default}>
             {children}
             <CookieConsent />
+            <VideoAnnouncement />
           </I18nProvider>
         </SiteProvider>
         {site.integrations.pwa.enabled ? <ServiceWorkerRegister /> : null}

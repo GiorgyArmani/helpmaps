@@ -759,6 +759,15 @@ const en: Partial<Dict> = {
   "homeB.orgBody": "If you know a shelter, donation centre, kitchen, hospital or other initiative that is not on the map yet, you can add it.",
   "homeB.orgBody2": "And if you are part of an initiative or run a shelter, you can also register it and manage its profile.",
   "homeB.orgFine": "It will always be free, and we review every point before publishing it.",
+
+  // El video del premio (src/features/video).
+  "video.title": "We won at the IESA Ideas competition!",
+  "video.text": "{platform} took 3rd place in the Digital category and the VeneEmergencia award. Watch the video and share it so more people hear about it.",
+  "video.play": "Play the video",
+  "video.share": "Share",
+  "video.copied": "Link copied",
+  "video.close": "Close",
+  "video.shareText": "Watch the HelpMaps video, 3rd place Digital at the IESA Ideas competition and VeneEmergencia award winner:",
   "home.demo.note": "The screens are examples.",
   "home.demo.near": "Near you",
   "home.demo.hours": "Every day, 11:30 a.m. to 1:30 p.m.",
