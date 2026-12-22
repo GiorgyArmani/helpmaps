@@ -1,7 +1,7 @@
 import "server-only";
 import type { Headline } from "@/lib/news/feeds";
 import { askModel } from "@/lib/news/model";
-import { normalize, type DetectedActivity } from "@/domain/scout";
+import { activityTitle, type DetectedActivity } from "@/domain/scout";
 
 /**
  * Turning the collected headlines into the bulletin people read.
@@ -40,7 +40,7 @@ export function activitiesSection(activities: DetectedActivity[]): string {
     "### Qué están haciendo las organizaciones",
     ...activities.map((a) =>
       bulletLink(
-        normalize(a.title).includes(normalize(a.org)) ? a.title : `${a.org[0]!.toUpperCase()}${a.org.slice(1)}: ${a.title}`,
+        activityTitle(a),
         a.source_url,
         a.when,
       ),

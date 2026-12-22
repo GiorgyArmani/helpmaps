@@ -1501,9 +1501,9 @@ const es = {
   "layers.updatedHours": "Actualizado hace {n} h",
 
   "layers.heat": "Qué está pasando",
-  "layers.heatHint": "Dónde se concentran los reportes de los últimos 7 días. Es por estado, no el lugar exacto.",
-  "heat.one": "{name}: 1 reporte reciente",
-  "heat.n": "{name}: {n} reportes recientes",
+  "layers.heatHint": "Situaciones y acciones reportadas en los últimos 7 días. Es por estado, no el lugar exacto.",
+  "heat.areas": "{n} estados",
+  "heat.node": "{name}. Situaciones: {s}. Acciones: {a}.",
   "layers.zones": "Zonas afectadas",
   "layers.zonesHint": "Las marca el equipo que atiende la emergencia",
 
@@ -1519,6 +1519,8 @@ const es = {
   "focus.near": "{n} a menos de {km} km",
   "focus.missing": "No hay {types} en HelpMaps para esta zona.",
   "focus.more": "Ver todo lo reportado",
+  "focus.actions": "Qué se está haciendo en {region}",
+  "focus.read": "Leer en {name}",
   "area.insideNeeds": "{n} piden ayuda",
   "area.intro":
     "Marca en el mapa hasta dónde llegó. Cada zona lleva su nombre y su gravedad, y quien abra el mapa verá si está dentro.",

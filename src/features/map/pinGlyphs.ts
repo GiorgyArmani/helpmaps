@@ -26,6 +26,7 @@ const GLYPHS: Record<string, string> = {
   hospital: '<rect x="3.5" y="4" width="17" height="17" rx="2"/><path d="M12 8.5v7M8.5 12h7"/>',
   morgue: '<path d="M6 21V10.5a6 6 0 0 1 12 0V21"/><path d="M4.5 21h15"/>',
   heart: '<path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9Z"/>',
+  alert: '<path d="M12 4 2.8 20h18.4L12 4Z"/><path d="M12 10v4M12 17.2v.1"/>',
   pin: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/>',
 };
 

@@ -1167,9 +1167,9 @@ const en: Partial<Dict> = {
   "layers.updatedHours": "Updated {n} h ago",
 
   "layers.heat": "What is happening",
-  "layers.heatHint": "Where reports from the last 7 days concentrate. By state, not the exact place.",
-  "heat.one": "{name}: 1 recent report",
-  "heat.n": "{name}: {n} recent reports",
+  "layers.heatHint": "Situations and actions reported in the last 7 days. By state, not the exact place.",
+  "heat.areas": "{n} states",
+  "heat.node": "{name}. Situations: {s}. Actions: {a}.",
   "layers.zones": "Affected areas",
   "layers.zonesHint": "Marked by the team running this emergency",
 
@@ -1184,6 +1184,8 @@ const en: Partial<Dict> = {
   "focus.near": "{n} within {km} km",
   "focus.missing": "HelpMaps has no {types} for this area.",
   "focus.more": "See everything reported",
+  "focus.actions": "What is being done in {region}",
+  "focus.read": "Read on {name}",
   "area.insideNeeds": "{n} asking for help",
   "area.intro":
     "Mark on the map how far it reached. Each area carries its name and severity, and whoever opens the map sees whether they are inside it.",

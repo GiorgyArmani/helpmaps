@@ -11801,6 +11801,67 @@ fieldset.fieldset {
   pointer-events: none !important;
 }
 
+/* ── El grafo: un nodo por estado ──────────────────────────────────────────
+   Cuelga por debajo de su punto: los pines crecen hacia arriba y ninguno queda tapado. */
+.areanode-wrap {
+  background: none;
+  border: none;
+}
+
+.areanode {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transform: translate(-50%, 14px);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--e-1);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--ink);
+  cursor: pointer;
+  transition: box-shadow var(--t-tap) ease;
+}
+
+/* 44px de alto para el dedo, sin agrandar lo que se ve. */
+.areanode::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.areanode:hover,
+.areanode-wrap:focus-visible .areanode {
+  box-shadow: var(--e-2);
+}
+
+.areanode-wrap:focus-visible .areanode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.areanode-situations,
+.areanode-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.areanode-situations svg { color: var(--danger); }
+.areanode-actions svg { color: var(--ok); }
+
+.map-near .areanode-wrap,
+.map-near .arealink {
+  display: none;
+}
+
 .map-near .zonepoly {
   fill-opacity: 0.05;
 }
@@ -11906,6 +11967,43 @@ fieldset.fieldset {
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+}
+
+.focus-row > svg {
+  flex: 0 0 auto;
+  color: var(--mut-track);
+}
+
+.focus-report > summary {
+  list-style: none;
+}
+
+.focus-report > summary::-webkit-details-marker {
+  display: none;
+}
+
+.focus-report > summary > svg {
+  transform: rotate(90deg);
+}
+
+.focus-report[open] > summary {
+  border-bottom-color: transparent;
+}
+
+.focus-report[open] > summary > svg {
+  transform: rotate(-90deg);
+}
+
+.focus-report[open] {
+  border-bottom: 1px solid var(--line);
+}
+
+.focus-report blockquote {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .focus-row small {

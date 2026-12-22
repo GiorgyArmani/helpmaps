@@ -51,7 +51,11 @@ export interface DetectedActivity {
   title: string;
   org: string;
   when: string;
+  /** Código de región, o null si la fuente no lo dice. */
+  region: string | null;
+  quote: string;
   source_url: string;
+  source_name: string;
 }
 
 export function normalize(text: string): string {
@@ -157,7 +161,7 @@ export function findingsSchema(regionCodes: string[]): Record<string, unknown> {
       n, name: text, type: { type: "string", enum: DETECTABLE },
       region: { type: "string", enum: regionCodes }, place: text, notes: text, quote: text,
     }),
-    activities: list({ n, title: text, org: text, when: text, quote: text }),
+    activities: list({ n, title: text, org: text, when: text, region: { type: "string", enum: [...regionCodes, "none"] }, quote: text }),
   };
   return { type: "object", properties: props, required: Object.keys(props), additionalProperties: false };
 }
@@ -233,7 +237,15 @@ export function checkFindings(
     // Sale sin que nadie lo apruebe, así que la organización también tiene que estar escrita.
     if (!item || title.length < 5 || !org) continue;
     if (!normalize(`${item.title} ${item.text}`).includes(normalize(org))) continue;
-    activities.set(normalize(title), { title, org, when: str(raw.when, 60), source_url: item.link });
+    activities.set(normalize(title), {
+      title,
+      org,
+      when: str(raw.when, 60),
+      region: regionCodes.find((c) => c === raw.region) ?? null,
+      quote: str(raw.quote, 400),
+      source_url: item.link,
+      source_name: item.sourceName,
+    });
   }
 
   return { points: [...points.values()], activities: [...activities.values()].slice(0, 12) };
@@ -300,8 +312,11 @@ export function checkSignals(
   for (const raw of rows((answer as Record<string, unknown> | null)?.signals)) {
     const item = sourceOf(raw, items);
     const topic = TOPICS.find((t) => t === raw.topic);
-    const title = str(raw.title, 140);
+    let title = str(raw.title, 140);
     if (!item || !topic || title.length < 10) continue;
+    // El modelo a veces se come el signo del final: «controlado en un 80».
+    const last = title.match(/\d+$/)?.[0];
+    if (last && new RegExp(`\\b${last}\\s*(%|por ciento)`).test(`${item.title} ${item.text}`)) title += " %";
     const numbers = new Set(normalize(`${item.title} ${item.text}`).split(" "));
     if (normalize(title).split(" ").some((w) => /^\d+$/.test(w) && !numbers.has(w))) continue;
     const region = regionCodes.find((c) => c === raw.region) ?? null;
@@ -320,6 +335,41 @@ export function checkSignals(
     });
   }
   return [...out.values()];
+}
+
+/** Lo que no se contó ya en otra corrida, aunque ahora lo traiga otro medio. */
+export function unseenSignals(signals: Signal[], known: Pick<Signal, "region" | "title">[]): Signal[] {
+  return signals.filter((s) => !known.some((k) => k.region === s.region && sameFact(k.title, s.title)));
+}
+
+/** Quién hace qué, en una línea. */
+export const activityTitle = ({ title, org }: DetectedActivity) =>
+  normalize(title).includes(normalize(org)) ? title : `${org[0]!.toUpperCase()}${org.slice(1)}: ${title}`;
+
+/** Lo que hace una organización también es una señal: así sale en el mapa de su estado. */
+export function withActivities(
+  signals: Signal[],
+  activities: DetectedActivity[],
+  items: { link: string; publishedAt: string | null }[],
+  now = new Date(),
+): Signal[] {
+  const out = [...signals];
+  for (const a of activities) {
+    const key = signalKey(a.source_url, "help", a.region);
+    const title = activityTitle(a);
+    if (out.some((s) => s.key === key || (s.region === a.region && sameFact(s.title, title)))) continue;
+    out.push({
+      key,
+      topic: "help",
+      region: a.region,
+      title,
+      quote: a.quote,
+      source_url: a.source_url,
+      source_name: a.source_name,
+      published_at: items.find((i) => i.link === a.source_url)?.publishedAt ?? now.toISOString(),
+    });
+  }
+  return out;
 }
 
 /** El tramo de la dirección: `la_guaira` es `/situacion/la-guaira`. */

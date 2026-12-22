@@ -59,8 +59,15 @@ export function focusZone(zone: AffectedZone, events: EmergencyEvent[], regions:
   };
 }
 
-export function focusRegion(region: Region): Focus {
-  return { key: `region:${region.code}`, label: region.name, zones: [], regions: [region.code] };
+export function focusRegion(region: Region, events: EmergencyEvent[]): Focus {
+  const here = activeEvents(events).filter((e) => e.regions.includes(region.code));
+  return {
+    key: `region:${region.code}`,
+    label: region.name,
+    note: here.map((e) => e.message || e.name).join(" ") || undefined,
+    zones: [],
+    regions: [region.code],
+  };
 }
 
 export function connect(focus: Focus, centers: Center[]): Connected {

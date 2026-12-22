@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test src/domain/signals.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkSignals } from "./scout.ts";
+import { checkSignals, unseenSignals, withActivities } from "./scout.ts";
 
 const items = [{
   title: "Lluvias dejan 40 familias damnificadas en Zulia",
@@ -32,4 +32,25 @@ test("una cifra o una cita que no está en la fuente la descarta", () => {
   }
   assert.equal(check({ ...ok, region: "none" })[0].region, null);
   assert.deepEqual(checkSignals(null, items, []), []);
+});
+
+test("una actividad es una señal de ayuda en su estado, sin repetir la que ya estaba", () => {
+  const a = { title: "Entrega 650 juguetes a niños", org: "Cáritas", when: "", region: "zulia", quote: "q", source_url: "https://medio.example/1", source_name: "Medio" };
+  const out = withActivities([], [a, { ...a, title: "Otra cosa" }], items);
+  assert.deepEqual(out.map((s) => [s.topic, s.region, s.title, s.published_at]), [["help", "zulia", "Cáritas: Entrega 650 juguetes a niños", "2026-12-20T10:00:00.000Z"]]);
+  assert.equal(withActivities(out, [{ ...a, source_url: "https://otro.example" }], items).length, 1);
+});
+
+test("un hecho guardado en otra corrida no se vuelve a guardar; el mismo en otro estado, sí", () => {
+  const s = (title, region = "tachira") => ({ title, region });
+  const known = [s("Rutaca retorna a San Antonio del Táchira con cuatro vuelos especiales")];
+  const out = unseenSignals([s("Rutaca retoma vuelos a San Antonio del Táchira"), s("Rutaca retoma vuelos a San Antonio del Táchira", "zulia"), s("Cierran la vía por un derrumbe")], known);
+  assert.deepEqual(out.map((x) => x.region), ["zulia", "tachira"]);
+});
+
+test("el porcentaje que el modelo deja sin signo se completa con la fuente", () => {
+  const item = { title: "Incendio controlado en un 80%", text: "Son 40 familias", link: "https://medio.example/3", sourceName: "M", publishedAt: null };
+  const title = (t) => checkSignals({ signals: [{ n: 1, topic: "emergency", region: "zulia", title: t, quote: "Incendio controlado en un 80" }] }, [item], ["zulia"])[0].title;
+  assert.equal(title("Incendio está controlado en un 80"), "Incendio está controlado en un 80 %");
+  assert.equal(title("Familias afectadas suman 40"), "Familias afectadas suman 40");
 });

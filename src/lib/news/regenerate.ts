@@ -1,15 +1,16 @@
 import "server-only";
 import { supabasePublic } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { insertSignals } from "@/data/signals";
+import { fetchSignals, insertSignals } from "@/data/signals";
 import { insertBulletin, lastBulletinAt } from "@/data/news";
 import { collectHeadlines } from "@/lib/news/feeds";
 import { searchPages } from "@/lib/news/search";
 import { activitiesSection, buildBulletin } from "@/lib/news/bulletin";
 import { findAlerts, findInHeadlines, findSignals, queueFindings } from "@/lib/news/scout";
 import { newsEnabled } from "@/domain/news";
+import { recentSignals } from "@/domain/heat";
 import { activeEvents } from "@/domain/emergencyEvents";
-import { eventFeeds, eventKeywords, searchQueries } from "@/domain/scout";
+import { eventFeeds, eventKeywords, searchQueries, unseenSignals, withActivities } from "@/domain/scout";
 import type { ResolvedEmergency } from "@/config/fromRow";
 
 // Regenerating the press bulletin — the one piece of this module that costs money.
@@ -99,7 +100,7 @@ export async function regenerateBulletin(
     console.error(`[news] ${what}:`, err);
     return empty;
   };
-  const [bulletin, found, signals, alerts] = await Promise.all([
+  const [bulletin, found, facts, alerts] = await Promise.all([
     buildBulletin(relevant, {
       emergency: active.map((e) => e.name).join("; ") || "las emergencias recientes",
       country: country.name,
@@ -110,6 +111,7 @@ export async function regenerateBulletin(
     findSignals(headlines, emergency).catch(failed("las señales fallaron", [])),
     findAlerts(emergency).catch(failed("GDACS no respondió", [])),
   ]);
+  const signals = withActivities(facts, found.activities, headlines);
   bulletin.summary = activitiesSection(found.activities) + bulletin.summary;
 
   if (dry) {
@@ -125,7 +127,8 @@ export async function regenerateBulletin(
   const queued = await queueFindings(admin, emergency.id, found.points, alerts).catch(
     failed("no se pudo guardar lo detectado", 0),
   );
-  const saved = await insertSignals(admin, emergency.id, signals).catch(
+  const known = recentSignals(await fetchSignals(admin, emergency.id));
+  const saved = await insertSignals(admin, emergency.id, unseenSignals(signals, known)).catch(
     failed("no se pudieron guardar las señales", 0),
   );
   return {

@@ -20,12 +20,12 @@ import { useCenters } from "@/features/app/useCenters";
 import { useEmergency, useSite } from "@/features/app/SiteProvider";
 import NewsTab from "@/features/news/NewsTab";
 import { buildingLayers, defaultLayerState, mapLayers } from "@/domain/layers";
-import type { AffectedZone } from "@/domain/area";
-import type { EmergencyEvent } from "@/domain/emergencyEvents";
+import { ringCenter, type AffectedZone } from "@/domain/area";
+import { activeEvents, type EmergencyEvent } from "@/domain/emergencyEvents";
 import EmergencyBanner from "@/features/emergency/EmergencyBanner";
 import { fetchSignals } from "@/data/signals";
 import type { Signal } from "@/domain/scout";
-import { heatByRegion, type HeatSpot } from "@/domain/heat";
+import { emergencyLinks, heatByRegion, recentSignals, type HeatSpot } from "@/domain/heat";
 import { connect, focusEvent, focusRegion, focusZone, type Focus } from "@/features/area/focus";
 import FocusHead from "@/features/area/FocusHead";
 import { ZoneDrawBar, type ZoneDraft } from "@/features/area/ZoneEditor";
@@ -487,19 +487,24 @@ export default function AppShell({
     const sb = getSupabase();
     let alive = true;
     void (sb && emergencyId ? fetchSignals(sb, emergencyId) : Promise.resolve([])).then((s) => {
-      if (alive) setSignals(s);
+      if (alive) setSignals(recentSignals(s));
     });
     return () => {
       alive = false;
     };
   }, [emergencyId]);
   const heat = useMemo(() => heatByRegion(signals ?? [], site.country.regions), [signals, site.country.regions]);
+  const links = useMemo(() => {
+    const { regions } = site.country;
+    const active = activeEvents(events).map((event) => ({ event, zones: focusEvent(event, zones, regions).zones }));
+    return emergencyLinks(active, heat, ringCenter);
+  }, [events, zones, heat, site.country]);
   const openRegion = useCallback(
     (code: string) => {
       const region = site.country.regions.find((r) => r.code === code);
-      if (region) openFocus(focusRegion(region));
+      if (region) openFocus(focusRegion(region, events));
     },
-    [openFocus, site.country.regions],
+    [openFocus, events, site.country.regions],
   );
   const openZone = useCallback(
     (zone: AffectedZone) => openFocus(focusZone(zone, events, site.country.regions)),
@@ -1083,7 +1088,9 @@ export default function AppShell({
         editingZoneId={zoneDraft?.id ?? null}
         onZoneSelect={openZone}
         focus={mapFocus}
-        heat={layers.heat ? heat : NO_HEAT}
+        // Mientras se dibuja una zona, cada toque es un vértice: un nodo encima se lo comería.
+        heat={layers.heat && !drawingZone ? heat : NO_HEAT}
+        links={links}
         onHeatSelect={openRegion}
       />
 

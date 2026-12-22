@@ -23,7 +23,7 @@ import type { Center } from "@/domain/types";
 import type { IntensityContour, Quake } from "@/domain/hazard";
 import type { GeoJsonObject } from "geojson";
 import type { AffectedZone } from "@/domain/area";
-import type { HeatSpot } from "@/domain/heat";
+import type { GraphLink, HeatSpot } from "@/domain/heat";
 import { ringCenter } from "@/domain/area";
 import { zoneColor, zoneFillOpacity } from "@/features/map/zoneStyle";
 import type { EmergencyLayer } from "@/domain/layers";
@@ -82,6 +82,8 @@ interface Props {
   /** El mapa de calor de lo que se reporta. Vacío si la capa está apagada. */
   heat: HeatSpot[];
   onHeatSelect: (code: string) => void;
+  /** Las líneas del grafo: qué estados une cada emergencia. */
+  links: GraphLink[];
   /** Lo abierto ahora mismo: sus zonas se marcan más gruesas y el mapa encuadra `bounds`. */
   focus: { key: string; zoneIds: string[]; bounds: [number, number][] } | null;
 }
@@ -180,6 +182,20 @@ function coverageIcon(center: Center, selected: boolean): DivIconOptions {
   };
 }
 
+/** Un nodo del grafo: el nombre, y cuánto pasa y cuánto se hace. El texto completo va en `title`. */
+function areaIcon(L: typeof import("leaflet"), name: string, spots: HeatSpot[]) {
+  const node = document.createElement("span");
+  node.className = "areanode";
+  const label = document.createElement("b");
+  label.textContent = name;
+  node.append(label);
+  for (const [kind, glyph] of [["situations", "alert"], ["actions", "heart"]] as const) {
+    const n = spots.reduce((sum, s) => sum + s[kind], 0);
+    if (n > 0) node.insertAdjacentHTML("beforeend", `<span class="areanode-${kind}">${glyphSvg(glyph, 13)}${n}</span>`);
+  }
+  return L.divIcon({ className: "areanode-wrap", html: node, iconSize: [0, 0] });
+}
+
 export default function MapCanvas({
   centers,
   digital,
@@ -202,6 +218,7 @@ export default function MapCanvas({
   focus,
   heat,
   onHeatSelect,
+  links,
 }: Props) {
   const site = useSite();
   const helpers = useSiteHelpers();
@@ -370,6 +387,9 @@ export default function MapCanvas({
   // Una mancha difusa por estado, del tamaño aproximado de un estado: la fuente dice el
   // estado y no la calle, y un punto nítido prometería una precisión que no hay. Va en su
   // propio panel, debajo de zonas y pines, y se borra al acercarse (`.map-near`).
+  //
+  // Encima, el grafo: un nodo por estado con lo que pasa y lo que se hace, y una línea
+  // desde cada emergencia a los estados que toca. Los nodos que chocan se juntan en uno.
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map || heat.length === 0) return;
@@ -380,8 +400,47 @@ export default function MapCanvas({
       const L = (await import("leaflet")).default;
       if (cancelled || !mapRef.current) return;
       if (!map.getPane("heat")) map.createPane("heat").style.zIndex = "350";
+      // Encima de los pines (600), que en el centro de un estado se amontonan y lo taparían. No
+      // esconde ninguno: el nodo cuelga por debajo y desaparece al acercarse (`.map-near`).
+      if (!map.getPane("nodes")) map.createPane("nodes").style.zIndex = "610";
       layer = L.layerGroup().addTo(map);
+      for (const link of links) {
+        L.polyline([link.from, link.to], {
+          color: zoneColor(3),
+          weight: 2,
+          opacity: 0.7,
+          dashArray: "2 6",
+          interactive: false,
+          className: "arealink",
+        }).addTo(layer);
+      }
+
+      const nodes = L.markerClusterGroup({
+        clusterPane: "nodes",
+        maxClusterRadius: 70,
+        showCoverageOnHover: false,
+        // Del nivel en que ya caben separados en adelante, cada estado con su nodo.
+        disableClusteringAtZoom: 9,
+        iconCreateFunction: (cluster) => {
+          const inside = cluster.getAllChildMarkers().map((m) => spotOf.get(m)!);
+          return areaIcon(L, t("heat.areas", { n: inside.length }), inside);
+        },
+      });
+      const spotOf = new Map<unknown, HeatSpot>();
       for (const spot of heat) {
+        const node = L.marker([spot.lat, spot.lng], {
+          icon: areaIcon(L, spot.name, [spot]),
+          title: t("heat.node", { name: spot.name, s: spot.situations, a: spot.actions }),
+          pane: "nodes",
+        });
+        spotOf.set(node, spot);
+        node.on("click", () => heatSelectRef.current(spot.code));
+        nodes.addLayer(node);
+      }
+      nodes.addTo(layer);
+
+      for (const spot of heat) {
+        if (spot.level === 0) continue;
         const color = zoneColor(spot.level > 0.5 ? 3 : 2);
         const core = 0.25 + 0.25 * spot.level;
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><radialGradient id="g"><stop offset="0" stop-color="${color}" stop-opacity="${core}"/><stop offset=".45" stop-color="${color}" stop-opacity="${core * 0.5}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient><circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>`;
@@ -391,14 +450,7 @@ export default function MapCanvas({
           L.latLng(spot.lat, spot.lng).toBounds(meters * 2),
           { pane: "heat", interactive: true, className: "heatspot", alt: spot.name },
         );
-        blob
-          .bindTooltip(t(spot.count === 1 ? "heat.one" : "heat.n", { name: spot.name, n: spot.count }), { sticky: true })
-          .on("click", () => {
-            // En el teléfono el rótulo se quedaba flotando después del toque.
-            blob.closeTooltip();
-            heatSelectRef.current(spot.code);
-          })
-          .addTo(layer);
+        blob.on("click", () => heatSelectRef.current(spot.code)).addTo(layer);
       }
     })();
 
@@ -406,7 +458,7 @@ export default function MapCanvas({
       cancelled = true;
       layer?.remove();
     };
-  }, [ready, heat, t]);
+  }, [ready, heat, links, t]);
 
   // ── seismic overlay ─────────────────────────────────────────────────────
   //
