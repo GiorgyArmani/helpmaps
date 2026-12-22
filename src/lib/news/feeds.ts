@@ -1,5 +1,6 @@
 import "server-only";
 import { isRelevant, type NewsFeed, type NewsKeywords } from "@/domain/news";
+import { normalize } from "@/domain/scout";
 
 /**
  * Fetching and filtering the press feeds.
@@ -16,6 +17,10 @@ export interface Headline {
   title: string;
   link: string;
   summary: string;
+  /** La publicación completa cuando la fuente la da, recortada. De aquí salen los puntos. */
+  text: string;
+  /** Habla de la emergencia: va al boletín. El resto sólo sirve para buscar puntos y actividades. */
+  relevant: boolean;
   /** ISO, or null when the feed's date is unparseable. */
   publishedAt: string | null;
 }
@@ -28,15 +33,19 @@ export interface FeedResult {
 
 const MAX_PER_FEED = 15;
 const TIMEOUT_MS = 12_000;
+const MAX_TEXT = 1_800;
+export const MAX_AGE_MS = 7 * 86_400_000;
 
-function clean(text: string | undefined): string {
+export function clean(text: string | undefined): string {
   if (!text) return "";
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<[^>]*>?/gm, "")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#(\d{2,6});/g, (_, n: string) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
+    .replace(/&#x([\da-f]{2,5});/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/\s+/g, " ")
@@ -56,13 +65,49 @@ function link(block: string): string {
   return atom?.[1]?.trim() ?? "";
 }
 
+/** Dice de qué lugar es. Compara sin tildes: en Telegram se escribe «Merida». */
+function mentions(text: string, places: string[]): boolean {
+  const hay = ` ${normalize(text)} `;
+  return places.some((p) => hay.includes(` ${normalize(p)} `));
+}
+
+/** El canal público de Telegram, en la vista web que no pide cuenta: `https://t.me/s/<canal>`. */
+function telegramPosts(html: string, feed: NewsFeed, keywords: NewsKeywords): Headline[] {
+  return html
+    .split('<div class="tgme_widget_message_wrap')
+    .slice(1)
+    .flatMap((block) => {
+      const raw = block.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/)?.[1];
+      const id = block.match(/data-post="([\w/]+)"/)?.[1];
+      const text = clean(raw?.replace(/<br\s*\/?>/g, " "));
+      if (!id || !text) return [];
+      return [
+        {
+          sourceId: feed.id,
+          sourceName: feed.name,
+          title: text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text,
+          link: `https://t.me/${id}`,
+          summary: text.slice(0, 400),
+          text: text.slice(0, MAX_TEXT),
+          relevant: isRelevant(text, keywords),
+          publishedAt: isoDate(block.match(/<time[^>]*datetime="([^"]+)"/)?.[1] ?? ""),
+        },
+      ];
+    });
+}
+
 function isoDate(raw: string): string | null {
   if (!raw) return null;
   const d = new Date(raw);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-async function fetchOne(feed: NewsFeed, keywords: NewsKeywords): Promise<{
+/** Un feed que publica poco arrastra notas de hace meses. Sin fecha, se deja pasar. */
+function isFresh(h: Headline): boolean {
+  return !h.publishedAt || Date.now() - Date.parse(h.publishedAt) < MAX_AGE_MS;
+}
+
+async function fetchOne(feed: NewsFeed, keywords: NewsKeywords, places: string[]): Promise<{
   headlines: Headline[];
   entry: FeedResult["sources"][number];
 }> {
@@ -101,6 +146,14 @@ async function fetchOne(feed: NewsFeed, keywords: NewsKeywords): Promise<{
     }
 
     const xml = await res.text();
+    if (new URL(feed.url).hostname === "t.me") {
+      const posts = telegramPosts(xml, feed, keywords).filter(
+        (h) => isFresh(h) && (h.relevant || mentions(h.text, places)),
+      );
+      return { headlines: posts, entry: { id: feed.id, name: feed.name, count: posts.length } };
+    }
+    const search = feed.url.startsWith("https://news.google.com/rss/search");
+
     const blocks =
       xml.match(/<item[\s>][\s\S]*?<\/item>/g) ??
       xml.match(/<entry[\s>][\s\S]*?<\/entry>/g) ??
@@ -108,18 +161,26 @@ async function fetchOne(feed: NewsFeed, keywords: NewsKeywords): Promise<{
 
     const headlines: Headline[] = [];
     for (const block of blocks.slice(0, MAX_PER_FEED)) {
-      const title = field(block, "title");
-      if (!title) continue;
-      const summary = field(block, "description") || field(block, "summary");
-      if (!isRelevant(`${title} ${summary}`, keywords)) continue;
-      headlines.push({
+      const fullTitle = field(block, "title");
+      if (!fullTitle) continue;
+      // Google pega el medio al final del título y repite el título como descripción.
+      const outlet = search ? field(block, "source") : "";
+      const title = outlet ? fullTitle.replace(` - ${outlet}`, "") : fullTitle;
+      const summary = search ? "" : field(block, "description") || field(block, "summary");
+      const text = (field(block, "content:encoded") || summary).slice(0, MAX_TEXT);
+      const relevant = isRelevant(`${title} ${summary}`, keywords);
+      if (!relevant && !mentions(`${title} ${text}`, places)) continue;
+      const headline: Headline = {
         sourceId: feed.id,
-        sourceName: feed.name,
+        sourceName: outlet || feed.name,
         title,
         link: link(block),
         summary,
+        text,
+        relevant,
         publishedAt: isoDate(field(block, "pubDate") || field(block, "updated") || field(block, "published")),
-      });
+      };
+      if (isFresh(headline)) headlines.push(headline);
     }
 
     return { headlines, entry: { id: feed.id, name: feed.name, count: headlines.length } };
@@ -138,18 +199,29 @@ async function fetchOne(feed: NewsFeed, keywords: NewsKeywords): Promise<{
   }
 }
 
-/** Every relevant headline across the declared feeds, newest first. */
+/**
+ * Every usable headline across the declared feeds, newest first. `places` lets through what
+ * happens in the country without being about the emergency (see `Headline.relevant`).
+ */
 export async function collectHeadlines(
   feeds: NewsFeed[],
   keywords: NewsKeywords,
+  places: string[],
 ): Promise<FeedResult> {
   // En paralelo: son una docena de peticiones a servidores ajenos y en serie el boletín
   // tardaría más que el tiempo de vida de la función que lo genera.
-  const results = await Promise.all(feeds.map((f) => fetchOne(f, keywords)));
+  const results = await Promise.all(feeds.map((f) => fetchOne(f, keywords, places)));
 
-  const headlines = results
-    .flatMap((r) => r.headlines)
-    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
+  // La misma nota llega por su medio y por la búsqueda: gana la que trae el texto completo.
+  const byTitle = new Map<string, Headline>();
+  for (const h of results.flatMap((r) => r.headlines)) {
+    const key = normalize(h.title);
+    const other = byTitle.get(key);
+    if (!other || h.text.length > other.text.length) byTitle.set(key, h);
+  }
+  const headlines = [...byTitle.values()].sort((a, b) =>
+    (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""),
+  );
 
   return { headlines, sources: results.map((r) => r.entry) };
 }

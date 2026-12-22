@@ -46,7 +46,7 @@ export default async function NewsSection() {
         {latest.model
           ? "Resumen generado automáticamente a partir de "
           : "Titulares recogidos de "}
-        {latest.sources.filter((s) => !s.error).map((s) => s.name).join(", ")}.
+        {[...new Set(latest.sources.filter((s) => !s.error).map((s) => s.name))].join(", ")}.
         {latest.model ? " Puede contener errores: sigue el enlace al medio antes de darlo por cierto." : null}
       </p>
 

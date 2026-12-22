@@ -111,10 +111,8 @@ export default function NewsTab() {
           <BulletinBody text={bulletin.summary} />
           <p className="layers-src">
             {t(bulletin.model ? "news.srcAuto" : "news.srcHeadlines", {
-              sources: bulletin.sources
-                .filter((s) => !s.error)
-                .map((s) => s.name)
-                .join(", "),
+              // Hay una búsqueda por emergencia y todas se llaman igual.
+              sources: [...new Set(bulletin.sources.filter((s) => !s.error).map((s) => s.name))].join(", "),
             })}
             {bulletin.model ? ` ${t("news.autoWarn")}` : null}
           </p>

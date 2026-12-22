@@ -247,6 +247,8 @@ export function matchRegion(name: string | null | undefined): string | null {
       .replace(/[̀-ͯ]/g, "")
       .toLowerCase()
       .replace(/^(departamento|estado|provincia|edo\.?|dpto\.?)\s+(de\s+|del\s+)?/i, "")
+      // Un navegador en inglés recibe «Tachira State».
+      .replace(/\s+state$/, "")
       .replace(/[^a-z0-9]+/g, " ")
       .trim();
 

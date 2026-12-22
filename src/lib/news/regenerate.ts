@@ -1,11 +1,15 @@
 import "server-only";
 import { supabasePublic } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { insertSignals } from "@/data/signals";
 import { insertBulletin, lastBulletinAt } from "@/data/news";
 import { collectHeadlines } from "@/lib/news/feeds";
-import { buildBulletin } from "@/lib/news/bulletin";
+import { searchPages } from "@/lib/news/search";
+import { activitiesSection, buildBulletin } from "@/lib/news/bulletin";
+import { findAlerts, findInHeadlines, findSignals, queueFindings } from "@/lib/news/scout";
 import { newsEnabled } from "@/domain/news";
 import { activeEvents } from "@/domain/emergencyEvents";
+import { eventFeeds, eventKeywords, searchQueries } from "@/domain/scout";
 import type { ResolvedEmergency } from "@/config/fromRow";
 
 // Regenerating the press bulletin — the one piece of this module that costs money.
@@ -75,30 +79,58 @@ export async function regenerateBulletin(
     }
   }
 
-  const { headlines, sources } = await collectHeadlines(
-    emergency.news.feeds,
-    emergency.news.keywords,
-  );
+  const { country } = emergency.site;
+  const active = activeEvents(emergency.events);
+  // Las búsquedas salen de las emergencias activas: anunciar una basta para empezar a seguirla.
+  const [feeds, web] = await Promise.all([
+    collectHeadlines(
+      [...eventFeeds(active, country), ...emergency.news.feeds],
+      eventKeywords(emergency.news.keywords, active, country.regions),
+      [country.name, ...country.regions.map((r) => r.name), ...emergency.news.keywords.place],
+    ),
+    searchPages(searchQueries(active, country, new Date()), country.code),
+  ]);
+  const headlines = [...web.headlines, ...feeds.headlines];
+  const sources = [...feeds.sources, web.entry];
+  const relevant = headlines.filter((h) => h.relevant);
 
-  const bulletin = await buildBulletin(headlines, {
-    emergency:
-      activeEvents(emergency.events).map((e) => e.name).join("; ") || "las emergencias recientes",
-    country: emergency.site.country.name,
-  });
+  // Buscar puntos es un añadido: si falla, el boletín sale igual.
+  const failed = <T,>(what: string, empty: T) => (err: unknown): T => {
+    console.error(`[news] ${what}:`, err);
+    return empty;
+  };
+  const [bulletin, found, signals, alerts] = await Promise.all([
+    buildBulletin(relevant, {
+      emergency: active.map((e) => e.name).join("; ") || "las emergencias recientes",
+      country: country.name,
+    }),
+    findInHeadlines(headlines, emergency).catch(
+      failed("la detección de puntos falló", { points: [], activities: [] }),
+    ),
+    findSignals(headlines, emergency).catch(failed("las señales fallaron", [])),
+    findAlerts(emergency).catch(failed("GDACS no respondió", [])),
+  ]);
+  bulletin.summary = activitiesSection(found.activities) + bulletin.summary;
 
   if (dry) {
     return {
       status: 200,
-      body: { dry: true, headlines: headlines.length, sources, preview: bulletin.summary },
+      body: { dry: true, headlines: relevant.length, read: headlines.length, sources, preview: bulletin.summary, points: found.points, signals, alerts },
     };
   }
 
   if (!admin) return { status: 503, body: { error: "service_role_not_configured" } };
 
   await insertBulletin(admin, emergency.id, bulletin, sources);
+  const queued = await queueFindings(admin, emergency.id, found.points, alerts).catch(
+    failed("no se pudo guardar lo detectado", 0),
+  );
+  const saved = await insertSignals(admin, emergency.id, signals).catch(
+    failed("no se pudieron guardar las señales", 0),
+  );
   return {
     status: 200,
-    body: { ok: true, headlines: headlines.length, sources, model: bulletin.model },
+    body: { ok: true, headlines: relevant.length, read: headlines.length, sources, model: bulletin.model, activities: found.activities.length, queued, signals: saved },
   };
 }
 

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { LocationType } from "@/domain/types";
+import { normalize } from "@/domain/scout";
 import { makeCenterId, type CenterDraft } from "@/data/centers";
 import { Button, Field, Input, Notice } from "@/ui/primitives";
 import { Icon } from "@/ui/icons";
 import { useI18n } from "@/i18n/context";
 import type { DictKey } from "@/i18n";
 import { useSiteHelpers } from "@/features/app/SiteProvider";
-import { geocode, matchRegion, type GeoResult } from "@/features/admin/geocode";
+import { geocode, matchRegion, parseLatLng, type GeoResult } from "@/features/admin/geocode";
 import PinPreview from "@/features/admin/PinPreview";
 
 // Por debajo de este ancho el panel es una hoja que tapa el mapa (ver `.sheet` en
@@ -27,6 +28,8 @@ export interface OrgRegistration {
   region?: string;
   address?: string;
   contact: string | null;
+  /** Lo encontró HelpMaps en una fuente pública: no hay a quién invitar. */
+  detected?: { name: string; url: string; quote: string; notes?: string };
 }
 
 /**
@@ -67,7 +70,7 @@ export default function OrgApprove({
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [region, setRegion] = useState(org.region ?? "");
   const [municipality, setMunicipality] = useState("");
-  const [query, setQuery] = useState(org.address ?? "");
+  const [query, setQuery] = useState((org.detected ? org.name : org.address) ?? "");
   const [results, setResults] = useState<GeoResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -96,6 +99,18 @@ export default function OrgApprove({
       try {
         const hits = await geocode(text, { regionName: regionName || undefined });
         if (hits.length === 0) setNotFound(true);
+        // La dirección de una noticia («frente a la plaza») hace que el buscador adivine, y
+        // un pin adivinado parece comprobado. Sin el mismo nombre y estado, elige una persona.
+        else if (org.detected && !parseLatLng(text)) {
+          const same = hits.find(
+            (h) =>
+              normalize(h.label).includes(normalize(org.name)) &&
+              (!org.region || matchRegion(h.state) === org.region),
+          );
+          if (same) pick(same);
+          else setPin(null);
+          setResults(hits);
+        }
         // Uno solo se aplica directo; con varios, el primero va al mapa y los demás quedan
         // a mano por si el primero no era.
         else {
@@ -108,7 +123,7 @@ export default function OrgApprove({
         setSearching(false);
       }
     },
-    [org.name, regionName, pick],
+    [org.name, org.region, org.detected, regionName, pick],
   );
 
   // Al abrir, se busca solo: es lo que hace que aprobar sea un toque.
@@ -116,8 +131,8 @@ export default function OrgApprove({
   useEffect(() => {
     if (searched.current) return;
     searched.current = true;
-    void search(org.address ?? "");
-  }, [search, org.address]);
+    void search((org.detected ? org.name : org.address) ?? "");
+  }, [search, org.address, org.detected, org.name]);
 
   // El pin al mapa, y el arrastre del mapa de vuelta aquí (mismo cableado que `CenterForm`).
   useEffect(() => {
@@ -159,7 +174,12 @@ export default function OrgApprove({
         needs: null,
         help: [],
         category: null,
-        description: null,
+        // Quien va a ir tiene que saber que esto se leyó en un medio y no lo dijo el punto.
+        description: org.detected
+          ? [org.detected.notes, t("admin.detected.credit", { source: org.detected.name })]
+              .filter(Boolean)
+              .join("\n\n")
+          : null,
         schedule: null,
         hours: null,
         contact_name: null,
@@ -198,6 +218,23 @@ export default function OrgApprove({
             <span className="dval">{org.contact}</span>
           </div>
         ) : null}
+        {org.detected?.notes ? (
+          <div className="drow">
+            <span className="dlabel">{t("admin.detected.notes")}</span>
+            <span className="dval">{org.detected.notes}</span>
+          </div>
+        ) : null}
+        {org.detected ? (
+          <div className="drow">
+            <span className="dlabel">{t("admin.detected.quote")}</span>
+            <span className="dval">
+              «{org.detected.quote}»
+              <a className="subcard-src" href={org.detected.url} target="_blank" rel="noopener noreferrer nofollow">
+                {t("admin.detected.source", { source: org.detected.name })}
+              </a>
+            </span>
+          </div>
+        ) : null}
       </div>
 
       <fieldset className="fieldset">
@@ -207,14 +244,16 @@ export default function OrgApprove({
           <div className="skel" style={{ height: 44 }} aria-hidden="true" />
         ) : pin ? (
           <p className="small" role="status">
-            <Icon.check width={16} height={16} aria-hidden="true" /> {t("admin.org.pinFound")}
+            <Icon.check width={16} height={16} aria-hidden="true" /> {t(org.detected ? "admin.detected.pinFound" : "admin.org.pinFound")}
           </p>
+        ) : results.length > 0 ? (
+          <p className="geo-empty">{t("admin.detected.pinPick")}</p>
         ) : null}
         {pin && narrow && !searching ? (
           <PinPreview at={pin} onMove={setPin} label={t("admin.org.pinMap")} />
         ) : null}
         {notFound ? <p className="geo-empty">{t("admin.org.pinNotFound")}</p> : null}
-        {results.length > 1 ? (
+        {results.length > (pin ? 1 : 0) ? (
           <div className="geo-results">
             {results.map((r) => (
               <button key={`${r.lat},${r.lng}`} type="button" className="geo-res" onClick={() => pick(r)}>
@@ -244,12 +283,12 @@ export default function OrgApprove({
         </Field>
       </fieldset>
 
-      <p className="fhint">{t("admin.org.restByThem")}</p>
+      <p className="fhint">{t(org.detected ? "admin.detected.hint" : "admin.org.restByThem")}</p>
       {error ? <Notice tone="danger">{error}</Notice> : null}
 
       <div className="frow">
         <Button onClick={() => void approve()} loading={saving} disabled={!pin || searching}>
-          {t("admin.org.approve")}
+          {t(org.detected ? "admin.detected.publish" : "admin.org.approve")}
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           {t("common.cancel")}

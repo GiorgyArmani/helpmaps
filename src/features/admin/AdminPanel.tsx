@@ -35,7 +35,7 @@ import {
   type DonationDraft,
 } from "@/data/donations";
 import { getSupabase } from "@/lib/supabase/client";
-import { isEmail } from "@/lib/sanitize";
+import { cleanUrl, isEmail } from "@/lib/sanitize";
 import { useEmergencyId } from "@/features/app/SiteProvider";
 import { Badge, Notice } from "@/ui/primitives";
 import { Icon } from "@/ui/icons";
@@ -127,7 +127,8 @@ function digitalHints(sub: Submission): CenterPrefill | null {
  */
 function orgHints(sub: Submission): OrgRegistration | null {
   const p = sub.payload;
-  if (!p || p.org !== true) return null;
+  const source = detectedSource(sub);
+  if (!p || (p.org !== true && !source)) return null;
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
   const name = str(p.name);
   const type = str(p.type);
@@ -138,7 +139,20 @@ function orgHints(sub: Submission): OrgRegistration | null {
     region: str(p.region),
     address: str(p.place),
     contact: sub.contact,
+    detected: source ? { ...source, notes: str(p.notes), quote: sub.message } : undefined,
   };
+}
+
+/**
+ * De dónde salió algo que HelpMaps encontró solo (`src/lib/news/scout.ts`). La cola de
+ * sugerencias admite inserciones públicas, así que esto se lee como dato de fuera: el enlace
+ * sólo vale si es http(s).
+ */
+function detectedSource(sub: Submission): { name: string; url: string } | null {
+  const p = sub.payload;
+  if (!p || p.detected !== true) return null;
+  const url = cleanUrl(p.source_url);
+  return url ? { name: typeof p.source_name === "string" ? p.source_name : url, url } : null;
 }
 
 /**
@@ -1015,13 +1029,23 @@ export default function AdminPanel({
           {submissions.map((sub) => (
             <article key={sub.id} className="subcard">
               <div className="subcard-head">
-                <span className="subcard-kind">{t(`suggest.kind.${sub.kind}` as DictKey)}</span>
+                <span className="subcard-kind">
+                  {t(sub.payload?.detected === true ? "admin.detected.kind" : (`suggest.kind.${sub.kind}` as DictKey))}
+                </span>
                 <Age at={sub.created_at} now={loadedAt} ago={ago} late={lateLabel} />
                 {sub.name || sub.contact ? (
                   <span>{[sub.name, sub.contact].filter(Boolean).join(" · ")}</span>
                 ) : null}
               </div>
               <p className="subcard-msg">{sub.message}</p>
+              {(() => {
+                const source = detectedSource(sub);
+                return source ? (
+                  <a className="subcard-src" href={source.url} target="_blank" rel="noopener noreferrer nofollow">
+                    {t("admin.detected.source", { source: source.name })}
+                  </a>
+                ) : null;
+              })()}
               {/* An initiative with no seat says where it helps and how to reach it. Shown
                   as the same tags the public detail view uses, so what the reviewer sees
                   is what would be published. */}
@@ -1064,7 +1088,7 @@ export default function AdminPanel({
                       if (org) setApproving({ subId: sub.id, org });
                     }}
                   >
-                    {t("admin.org.approve")}
+                    {t(detectedSource(sub) ? "admin.detected.review" : "admin.org.approve")}
                   </button>
                 ) : null}
                 {digitalHints(sub) ? (

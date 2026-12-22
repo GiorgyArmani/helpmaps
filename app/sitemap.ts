@@ -2,7 +2,8 @@ import type { MetadataRoute } from "next";
 import { FEATURES, IS_HUB, siteUrl } from "@/config";
 import { supabasePublic } from "@/lib/supabase/server";
 import { fetchCenters } from "@/data/centers";
-import { currentEmergencyId } from "@/server/emergency";
+import { regionSlug } from "@/domain/scout";
+import { currentEmergencyId, getSite } from "@/server/emergency";
 
 export const revalidate = 3600;
 
@@ -24,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // La página de la campaña de captación: una ONG que busca «mapa ayuda Venezuela» tiene
     // que poder llegar a ella sin el enlace de WhatsApp.
     ...(!IS_HUB ? [{ url: `${base}/organizaciones`, lastModified: now, priority: 0.7 }] : []),
+    ...(!IS_HUB ? [{ url: `${base}/situacion`, lastModified: now, changeFrequency: "daily" as const, priority: 0.9 }] : []),
     { url: `${base}/docs/privacidad`, lastModified: now, priority: 0.3 },
     { url: `${base}/docs/terminos`, lastModified: now, priority: 0.3 },
     { url: `${base}/docs/api`, lastModified: now, priority: 0.5 },
@@ -37,8 +39,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const centers = await fetchCenters(sb, await currentEmergencyId());
+    // Sólo los estados con algún lugar: una página vacía responde 404.
+    const { country } = await getSite();
+    const regions = country.regions.filter((r) => centers.some((c) => c.region === r.code));
     return [
       ...staticPages,
+      ...regions.map((r) => ({
+        url: `${base}/situacion/${regionSlug(r.code)}`,
+        lastModified: now,
+        changeFrequency: "daily" as const,
+        priority: 0.8,
+      })),
       ...centers.map((c) => ({
         url: `${base}/c/${c.id}`,
         lastModified: c.updated_at ? new Date(c.updated_at) : now,

@@ -2861,6 +2861,15 @@ textarea.finput {
   word-break: break-word;
 }
 
+.subcard-src {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  color: var(--brand);
+  text-decoration: underline;
+}
+
 .subcard-acts {
   display: flex;
   gap: 8px;

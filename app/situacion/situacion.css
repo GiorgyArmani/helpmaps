@@ -1,0 +1,107 @@
+/*
+ * /situacion y /situacion/<estado>. Barra, titulares y canalón salen de `orgs.css`; aquí sólo
+ * las listas. Son páginas para leer: texto oscuro sobre claro, filas grandes y nada más.
+ */
+.sit { padding-bottom: 24px; }
+.sit .olp-band.sit-hero { margin-top: 0; padding-top: 20px; }
+.sit .olp-band { margin-top: 48px; padding-block: 0; }
+.sit .olp-h1 { font-size: clamp(2rem, 7.4vw, 3.4rem); line-height: 1.04; }
+
+.sit-when { margin: 12px 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--mut-track); }
+
+.sit-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--mut-track);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sit-group { margin-top: 24px; }
+
+.sit-h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.sit-list,
+.sit-regions { margin: 12px 0 0; padding: 0; list-style: none; }
+
+.sit-list {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--e-1);
+}
+
+.sit-list li + li { border-top: 1px solid var(--line); }
+
+.sit-row {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  min-height: 56px;
+  padding: 12px 16px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--t-tap) var(--ease);
+}
+
+.sit-row:hover { background: var(--soft); }
+.sit-row-t { font-weight: 600; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; }
+.sit-row-m { font-size: 0.875rem; line-height: 1.4; color: var(--mut-track); }
+
+.sit-regions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+}
+
+.sit-region {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--e-1);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.sit-region:hover { box-shadow: var(--e-2); }
+.sit-region-n { color: var(--mut-track); font-variant-numeric: tabular-nums; }
+
+.sit-press p { max-width: 68ch; line-height: 1.6; }
+.sit-press .bul-list { max-width: 68ch; overflow-wrap: anywhere; }
+.sit-skel { height: 96px; border-radius: 14px; }
+
+.sit-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  width: 100%;
+  max-width: var(--olp-max);
+  margin: 56px auto 0;
+  padding-inline: var(--olp-gut);
+  font-size: 0.875rem;
+}
+
+.sit-foot a,
+.sit-foot button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mut-track);
+  text-decoration: none;
+}

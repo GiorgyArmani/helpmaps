@@ -547,6 +547,7 @@ export default async function EntryPage({
             </ul>
           ) : null}
           <nav className="ilp-legal" aria-label={tv("home.footNav")}>
+            <Link href="/situacion">{t("situation.nav")}</Link>
             <Link href={withLang("/organizaciones")}>{tv("home.footOrgs")}</Link>
             <Link href={`/docs/privacidad?lang=${lang}`}>{t("footer.privacy")}</Link>
             <Link href={`/docs/terminos?lang=${lang}`}>{t("footer.terms")}</Link>
