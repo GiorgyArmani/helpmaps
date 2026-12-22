@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { Spinner } from "@/ui/primitives";
 import { useEmergency } from "@/features/app/SiteProvider";
@@ -34,42 +34,23 @@ export default function NewsTab() {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [bulletin, setBulletin] = useState<Bulletin | null>(null);
-    // "ready" y no volver a "idle": el efecto depende del estado, así que devolverlo a
-  // "idle" al terminar lo volvía a disparar — un bucle de peticiones a la API que además
-  // dejaba el panel parpadeando entre carga y contenido para siempre.
   const [state, setState] = useState<"idle" | "loading" | "ready" | "empty" | "error">("idle");
 
-  // La carga se dispara al abrir, UNA vez.
-  //
-  // Antes este efecto llamaba a `setState("loading")` y además dependía de `state`: se
-  // reejecutaba en el acto, su limpieza marcaba la petición como cancelada, y el
-  // resultado se descartaba. El panel se quedaba con el indicador de carga para siempre.
-  // Ahora el estado inicial lo pone el clic, el efecto solo depende de `open`, y el
-  // guardia por referencia evita una segunda petición si React lo monta dos veces.
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (!open || started.current) return;
-    started.current = true;
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const res = await fetch("/api/news");
-        const data = (await res.json()) as { bulletins?: Bulletin[] };
-        if (cancelled) return;
-        const latest = data.bulletins?.[0] ?? null;
-        setBulletin(latest);
-        setState(latest ? "ready" : "empty");
-      } catch {
-        if (!cancelled) setState("error");
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  // La pide el clic y no un efecto: el efecto descartaba la respuesta si el panel se cerraba
+  // antes de que llegara, y al reabrirlo se quedaba cargando para siempre.
+  const load = async () => {
+    setState("loading");
+    try {
+      const res = await fetch("/api/news");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { bulletins?: Bulletin[] };
+      const latest = data.bulletins?.[0] ?? null;
+      setBulletin(latest);
+      setState(latest ? "ready" : "empty");
+    } catch {
+      setState("error");
+    }
+  };
 
   // Sin medios declarados no hay boletín, y una pestaña que abre a un panel vacío es peor
   // que ninguna pestaña.
@@ -86,10 +67,7 @@ export default function NewsTab() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        // El indicador de carga lo enciende el CLIC, no el efecto. Ponerlo dentro del
-        // efecto lo hacía depender de `state`, y su propia limpieza cancelaba la
-        // petición en vuelo: el panel se quedaba girando para siempre.
-        if (next) setState("loading");
+        if (next && state !== "loading" && state !== "ready") void load();
       }}
     >
       {state === "loading" ? <Spinner /> : null}

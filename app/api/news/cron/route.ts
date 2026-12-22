@@ -4,8 +4,8 @@ import { cronAuthorized, regenerateBulletin } from "@/lib/news/regenerate";
 /**
  * GET /api/news/cron — the scheduler's door.
  *
- * Vercel Cron (see `vercel.json`) calls this once a day (Hobby plans only allow daily crons;
- * `refreshHours` still guards the cost) with a GET and, when the project has a `CRON_SECRET`
+ * Vercel Cron (see `vercel.json`) calls this twice a day, morning and afternoon, as two daily
+ * entries (Hobby plans only allow daily crons; `refreshHours` still guards the cost) with a GET and, when the project has a `CRON_SECRET`
  * variable, an `Authorization: Bearer` header. It cannot send
  * a POST or a custom header, which is why `POST /api/news` alone never ran in production.
  *
