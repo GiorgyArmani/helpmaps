@@ -126,6 +126,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         notice: resolved.notice,
         layers: resolved.layers,
         zones: resolved.zones,
+        events: resolved.events,
         news: resolved.news,
       }
     : null;

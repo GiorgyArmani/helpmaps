@@ -1376,6 +1376,9 @@ alter table public.emergencies add column if not exists news jsonb not null defa
 -- idempotente y es lo que corre una base nueva. El 14 existe para la que ya está viva.
 alter table public.emergencies add column if not exists area jsonb not null default '[]'::jsonb;
 
+-- Las emergencias en curso, varias a la vez. Ver `db/25_emergencias_simultaneas.sql`.
+alter table public.emergencies add column if not exists events jsonb not null default '[]'::jsonb;
+
 
 -- ---------------------------------------------------------------------------
 -- Boletines generados.

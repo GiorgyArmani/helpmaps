@@ -12,6 +12,7 @@
 
 import { assembleSite } from "@/config/assemble";
 import { parseZones, type AffectedZone } from "@/domain/area";
+import { parseEvents, type EmergencyEvent } from "@/domain/emergencyEvents";
 import { parseLayers, type EmergencyLayer } from "@/domain/layers";
 import { parseNewsConfig, type NewsConfig } from "@/domain/news";
 import { BASE_BRAND } from "~/config/brand";
@@ -55,6 +56,8 @@ export interface EmergencyRow {
   layers: unknown[];
   /** Zonas afectadas dibujadas por el equipo. Ver `db/14_area.sql`. */
   area: unknown;
+  /** Emergencias en curso. Ausente si falta `db/25_emergencias_simultaneas.sql`. */
+  events?: unknown;
   news: unknown;
   maintenance: boolean;
   notice: string | null;
@@ -71,7 +74,7 @@ export interface EmergencyRow {
 export interface EmergencyIdentity {
   id: string;
   slug: string;
-  /** The event, not the country — "Terremoto de Venezuela 2026". */
+  /** The row's internal name. What is announced to people is `events`, never this. */
   name: string;
   hazardType: string;
   status: EmergencyRow["status"];
@@ -85,6 +88,8 @@ export interface EmergencyIdentity {
    * polígono a mano.
    */
   zones: AffectedZone[];
+  /** What is happening now and what has ended, by priority. Several at once is normal. */
+  events: EmergencyEvent[];
   /** Press feeds and the relevance filter for this emergency's bulletin. */
   news: NewsConfig;
 }
@@ -147,6 +152,7 @@ export function emergencyFromRow(row: EmergencyRow): ResolvedEmergency {
     notice: row.notice,
     layers: parseLayers(row.layers),
     zones: parseZones(row.area),
+    events: parseEvents(row.events),
     news: parseNewsConfig(row.news),
     site: assembleSite({
       // A row is always a country deployment. The hub is the network's own front page and

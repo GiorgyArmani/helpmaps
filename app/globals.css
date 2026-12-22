@@ -399,6 +399,7 @@ a {
 .searchbar,
 .chips,
 .frow2,
+.embanner,
 .maint-banner {
   pointer-events: auto;
 }
@@ -423,6 +424,114 @@ a {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
+}
+
+/* Las emergencias en curso. Una se lee entera; varias se nombran todas y se despliegan. */
+.embanner {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  background: var(--danger);
+  color: #fff;
+  border-radius: var(--r-md);
+  box-shadow: var(--e-3);
+}
+
+.embanner-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+summary.embanner-row {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.embanner-row::-webkit-details-marker {
+  display: none;
+}
+
+summary.embanner-row:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+  border-radius: var(--r-md);
+}
+
+.embanner-row svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.embanner-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.embanner-item b {
+  font-size: 0.875rem;
+}
+
+.embanner-item p {
+  margin: 4px 0 0;
+}
+
+/* Dos líneas como mucho cerrado: el alto del aviso es lo que bajan las lengüetas. */
+.embanner-sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Las lengüetas bajan lo que ocupa el aviso, y abierto queda por encima de ellas. */
+.app:has(.embanner) .sidetabs {
+  --tabs-top: calc(var(--tabs-base) + 78px);
+}
+
+.embanner[open] {
+  border-radius: var(--r-md) var(--r-md) 0 0;
+}
+
+.embanner-chev {
+  transform: rotate(90deg);
+  transition: transform var(--t-ui) ease;
+}
+
+.embanner[open] .embanner-chev {
+  transform: rotate(-90deg);
+}
+
+/* Se abre POR ENCIMA de la barra: empujarla movería el buscador bajo el dedo. */
+.embanner-list {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  background: var(--danger);
+  border-radius: 0 0 var(--r-md) var(--r-md);
+  box-shadow: var(--e-3);
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 12px 42px;
+  max-height: 40dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embanner-chev {
+    transition: none;
+  }
 }
 
 .hrow {
@@ -948,7 +1057,8 @@ a {
    Anclada al BORDE, no separada de él: una pestaña que sobresale del canto se lee como
    algo plegado que se puede tirar, y un botón flotante no. */
 .sidetabs {
-  --tabs-top: 214px;
+  --tabs-base: 214px;
+  --tabs-top: var(--tabs-base);
   position: absolute;
   right: 0;
   top: var(--tabs-top);
@@ -3971,7 +4081,7 @@ a.hub-row {
 
   /* Lo único que cambia en escritorio: la columna arranca más arriba. */
   .sidetabs {
-    --tabs-top: 150px;
+    --tabs-base: 150px;
   }
 
 
@@ -9155,7 +9265,7 @@ fieldset.fieldset {
  * apilamiento, así que su menú no puede subir por sí solo: con 68dvh de alto, la mitad
  * de abajo de «Colaborar» quedaba escondida bajo la hoja. Mientras hay uno abierto sube
  * la barra entera, siempre por debajo de las capas a pantalla completa (800). */
-.topbar:has(.fab-menu, .usermenu, .lang-menu, .cpick-panel) {
+.topbar:has(.fab-menu, .usermenu, .lang-menu, .cpick-panel, .embanner[open]) {
   z-index: 700;
 }
 
@@ -11449,6 +11559,46 @@ fieldset.fieldset {
 .zonedot-s1 { --c: var(--adm); }
 .zonedot-s2 { --c: var(--warn); }
 .zonedot-s3 { --c: var(--danger); }
+
+/* Las emergencias del panel: la misma fila que una zona, con sus acciones en palabras. */
+.evacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.evacts .btn {
+  min-height: 44px;
+}
+
+.evended {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+}
+
+.evregions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin-top: 8px;
+}
+
+.evregions label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.evregions input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
 
 /* La gravedad: tres botones, no un desplegable. Se ven los tres a la vez, cada uno dice
    su nombre y ninguno depende de su color para entenderse. */

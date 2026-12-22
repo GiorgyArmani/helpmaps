@@ -32,28 +32,38 @@ import type { SiteConfig } from "@/config/types";
 
 const COLUMNS =
   "id,slug,host,country_code,country_name,name,hazard_type,status," +
-  "region_noun,geo,regions,legal,brand,features,language,hazard,layers,area,news,maintenance,notice";
+  "region_noun,geo,regions,legal,brand,features,language,hazard,layers,area,events,news,maintenance,notice";
 
 /**
- * El mismo SELECT sin `area`, para una base que todavía no corrió `db/14_area.sql`.
+ * El mismo SELECT sin las columnas nuevas, de la más reciente a la más vieja, para una base
+ * que todavía no corrió su migración.
  *
- * Existe porque el fallo por defecto de PostgREST ante una columna que no existe es
- * DEVOLVER UN ERROR PARA TODA LA FILA, y este archivo trata cualquier error como «no hay
- * emergencia»: el sitio se caería al preset compilado y perdería de golpe su marca, sus
- * regiones y su boletín. Todo eso por una columna que sólo sirve para dibujar polígonos.
- *
- * Así que si falta, se pide otra vez sin ella y se avisa en el log qué hay que correr. La
- * emergencia se sirve entera, sin zonas, que es exactamente como estaba antes.
+ * PostgREST devuelve un error para TODA LA FILA si falta una columna, y este archivo trata
+ * un error como «no hay emergencia»: el sitio perdería su marca, sus regiones y su boletín.
+ * Así que se reintenta sin ella y se avisa en el log qué hay que correr.
  */
-const COLUMNS_SIN_AREA = COLUMNS.replace(",area", "");
+const SIN_EVENTS = COLUMNS.replace(",events", "");
+const FALLBACKS = [
+  { columns: SIN_EVENTS, run: "db/25_emergencias_simultaneas.sql" },
+  { columns: SIN_EVENTS.replace(",area", ""), run: "db/14_area.sql" },
+];
+
+/** Corre la consulta con todas las columnas y, si falta alguna, con cada lista más vieja. */
+async function askWithFallback<T extends { error: { code?: string; message: string } | null }>(
+  ask: (columns: string) => PromiseLike<T>,
+): Promise<T> {
+  let result = await ask(COLUMNS);
+  for (const { columns, run } of FALLBACKS) {
+    if (!result.error || !isMissingColumn(result.error)) break;
+    console.error(`[emergency] a la base le falta una columna: corre \`${run}\`.`);
+    result = await ask(columns);
+  }
+  return result;
+}
 
 /** ¿El error es «esa columna no existe»? Postgres dice 42703; PostgREST, PGRST204. */
 function isMissingColumn(error: { code?: string; message?: string }): boolean {
-  return (
-    error.code === "42703" ||
-    error.code === "PGRST204" ||
-    (typeof error.message === "string" && error.message.includes("area"))
-  );
+  return error.code === "42703" || error.code === "PGRST204";
 }
 
 /**
@@ -137,16 +147,7 @@ async function fetchBy(
     return (preview ? base : base.neq("status", "draft")).maybeSingle();
   };
 
-  let { data, error } = await ask(COLUMNS);
-
-  // Una migración sin correr no puede costar la emergencia entera. Ver `COLUMNS_SIN_AREA`.
-  if (error && isMissingColumn(error)) {
-    console.error(
-      "[emergency] la base no tiene la columna `area`: corré `db/14_area.sql` (o volvé a " +
-        "correr `db/01_esquema.sql`). Mientras tanto se sirve esta emergencia sin zonas.",
-    );
-    ({ data, error } = await ask(COLUMNS_SIN_AREA));
-  }
+  const { data, error } = await askWithFallback(ask);
 
   // A missing table is the expected state on a deployment that has not run the migration,
   // so it is not worth a line in the log on every request. Anything else is.
@@ -184,11 +185,9 @@ async function fetchSoleActive(): Promise<ResolvedEmergency | null> {
   const sb = supabasePublic();
   if (!sb) return null;
 
-  const { data, error } = await sb
-    .from("emergencies")
-    .select(COLUMNS)
-    .eq("status", "active")
-    .limit(2);
+  const { data, error } = await askWithFallback((columns) =>
+    sb.from("emergencies").select(columns).eq("status", "active").limit(2),
+  );
 
   if (error || !data || data.length !== 1) return null;
 

@@ -5,6 +5,7 @@ import { insertBulletin, lastBulletinAt } from "@/data/news";
 import { collectHeadlines } from "@/lib/news/feeds";
 import { buildBulletin } from "@/lib/news/bulletin";
 import { newsEnabled } from "@/domain/news";
+import { activeEvents } from "@/domain/emergencyEvents";
 import type { ResolvedEmergency } from "@/config/fromRow";
 
 // Regenerating the press bulletin — the one piece of this module that costs money.
@@ -80,7 +81,8 @@ export async function regenerateBulletin(
   );
 
   const bulletin = await buildBulletin(headlines, {
-    emergency: emergency.name,
+    emergency:
+      activeEvents(emergency.events).map((e) => e.name).join("; ") || "las emergencias recientes",
     country: emergency.site.country.name,
   });
 

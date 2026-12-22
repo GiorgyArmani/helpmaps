@@ -21,6 +21,8 @@ import { useEmergency, useSite } from "@/features/app/SiteProvider";
 import NewsTab from "@/features/news/NewsTab";
 import { buildingLayers, defaultLayerState, mapLayers } from "@/domain/layers";
 import type { AffectedZone } from "@/domain/area";
+import type { EmergencyEvent } from "@/domain/emergencyEvents";
+import EmergencyBanner from "@/features/emergency/EmergencyBanner";
 import { pointInRing } from "@/domain/area";
 import { ZoneDrawBar, type ZoneDraft } from "@/features/area/ZoneEditor";
 import { useStaffSession } from "@/features/admin/useStaffSession";
@@ -311,6 +313,8 @@ export default function AppShell({
    * acaba de dibujar.
    */
   const [zones, setZones] = useState<AffectedZone[]>(() => emergencyZones);
+  /** Las emergencias en curso, en estado por lo mismo que las zonas. */
+  const [events, setEvents] = useState<EmergencyEvent[]>(() => emergency?.events ?? []);
   /** La zona a medio dibujar. La miran el panel, el mapa y la barra de dibujo. */
   const [zoneDraft, setZoneDraft] = useState<ZoneDraft | null>(null);
   /**
@@ -1096,6 +1100,7 @@ export default function AppShell({
             Y se muestra con o sin modo mantenimiento: un aviso sin mantenimiento es el
             caso corriente —"estos datos son de prueba", "el equipo está reverificando"—
             y antes no había forma de decirlo sin apagar el mapa entero. */}
+        <EmergencyBanner events={events} />
         {bannerText ? (
           <div className="maint-banner" role="status">
             <Icon.alert />
@@ -1642,6 +1647,8 @@ export default function AppShell({
                   onPendingChange={setPending}
                   zones={zones}
                   onZones={setZones}
+                  events={events}
+                  onEvents={setEvents}
                   zoneDraft={zoneDraft}
                   onZoneDraft={setZoneDraft}
                 />

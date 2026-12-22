@@ -31,7 +31,7 @@
 /* ── El mapa de la portada, con zoom ─────────────────────────────────────
    Primero se imprime el país en ASCII, fila a fila (~1,5 s). Después el dibujo crece
    ALREDEDOR del foco de la emergencia (`--fx/--fy`, en % del dibujo; `--zs`, los aumentos;
-   los pone la página con `emergencyFocus`). El foco se queda quieto y el país se derrama
+   los pone la página con `mapPercent`). El foco se queda quieto y el país se derrama
    hacia fuera: en escritorio llena todo el fondo de la portada; en el teléfono se queda en
    su cuadro, porque derramarlo pondría puntos bajo el titular. Un solo `transform` sobre el
    SVG: el navegador lo anima sin recalcular nada. */
@@ -129,10 +129,8 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  /* El carácter (28px) centrado en el foco; la etiqueta, debajo. */
+  /* El carácter (28px) centrado en el foco. */
   margin-top: -14px;
-  color: var(--ink);
-  text-decoration: none;
   opacity: 0;
   transform: translateX(-50%);
   animation: ilp-focus 500ms var(--ease) 4700ms both;
@@ -195,6 +193,8 @@
 }
 
 .ilp-focus-tag {
+  color: var(--ink);
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -207,7 +207,7 @@
   transition: transform var(--t-tap) var(--ease);
 }
 
-.ilp-focus:active .ilp-focus-tag {
+.ilp-focus-tag:active {
   transform: scale(0.97);
 }
 
@@ -245,6 +245,23 @@
 .ilp-focus-txt span {
   font-size: 12.5px;
   color: var(--mut-track);
+}
+
+/* Los nombres de las emergencias en curso, encima del mapa y en flujo normal para que nunca se tapen entre ellas ni tapen el país. */
+.ilp-mark {
+  animation-delay: 2400ms;
+}
+
+.ilp-events {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 var(--olp-gut);
+  list-style: none;
 }
 
 /* La leyenda: una pastilla con la cifra en grande. En el teléfono, abajo a la izquierda
@@ -317,7 +334,7 @@
   text-wrap: balance;
 }
 
-.ilp-focus:focus-visible .ilp-focus-tag {
+.ilp-focus-tag:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }

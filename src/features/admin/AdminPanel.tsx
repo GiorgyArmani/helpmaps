@@ -47,6 +47,8 @@ import OrgApprove, { type OrgRegistration } from "@/features/admin/OrgApprove";
 import DonationForm from "@/features/admin/DonationForm";
 import ZoneEditor, { type ZoneDraft } from "@/features/area/ZoneEditor";
 import type { AffectedZone } from "@/domain/area";
+import { activeEvents, type EmergencyEvent } from "@/domain/emergencyEvents";
+import EventEditor from "@/features/emergency/EventEditor";
 import type { DictKey } from "@/i18n";
 import { useSite, useSiteHelpers } from "@/features/app/SiteProvider";
 import { isDigital } from "@/domain/center";
@@ -83,6 +85,7 @@ type Tab =
   | "reports"
   | "volunteers"
   | "donations"
+  | "events"
   | "area"
   | "official";
 type TypeFilter = "all" | "points" | "digital";
@@ -158,6 +161,8 @@ export default function AdminPanel({
   onPendingChange,
   zones,
   onZones,
+  events,
+  onEvents,
   zoneDraft,
   onZoneDraft,
 }: {
@@ -166,6 +171,8 @@ export default function AdminPanel({
    *  el mapa los dibuja y este panel los edita. */
   zones: AffectedZone[];
   onZones: (next: AffectedZone[]) => void;
+  events: EmergencyEvent[];
+  onEvents: (next: EmergencyEvent[]) => void;
   zoneDraft: ZoneDraft | null;
   onZoneDraft: (next: ZoneDraft | null) => void;
   /** Slot the map's pin-drag writes through, straight into the open form. */
@@ -675,6 +682,16 @@ export default function AdminPanel({
             `emergencies_admin_notice`, y un voluntario no pasa ninguna de las dos. La
             pestaña no está para esconder el botón —la base decide igual—, sino para no
             ofrecer una herramienta que va a fallar al guardar. */}
+        {isAdmin ? (
+          <TabButton
+            id="events"
+            tab={tab}
+            onClick={setTab}
+            label={t("admin.tab.events")}
+            icon={<Icon.waves />}
+            count={activeEvents(events).length}
+          />
+        ) : null}
         {isAdmin ? (
           <TabButton
             id="area"
@@ -1214,6 +1231,10 @@ export default function AdminPanel({
       ) : null}
 
       {tab === "official" && isAdmin ? <OfficialPanel /> : null}
+
+      {tab === "events" && isAdmin ? (
+        <EventEditor emergencyId={emergencyId} events={events} onEvents={onEvents} />
+      ) : null}
 
       {tab === "area" && isAdmin ? (
         <ZoneEditor

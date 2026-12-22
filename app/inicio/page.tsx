@@ -6,10 +6,11 @@ import { getDict, resolveLang, translator, type DictKey, type Translate } from "
 import type { LocationType } from "@/domain/types";
 import { Icon } from "@/ui/icons";
 import { currentEmergency } from "@/server/emergency";
+import { activeEvents, eventCenter, type EmergencyEvent } from "@/domain/emergencyEvents";
 import { CookiePrefsLink } from "@/features/consent/CookieConsent";
 import LangSwitch from "@/ui/LangSwitch";
 import AsciiMap from "../organizaciones/AsciiMap";
-import { dotMap, emergencyFocus, fetchDirectory, roundedCount } from "../organizaciones/directory";
+import { dotMap, fetchDirectory, mapPercent, roundedCount } from "../organizaciones/directory";
 import FeatureTour from "../organizaciones/FeatureTour";
 import { CampaignScreen } from "../organizaciones/Mockups";
 import { GetScreen, JoinScreen, LevelScreen, NearScreen, NeedsScreen } from "./Mockups";
@@ -120,27 +121,23 @@ export default async function EntryPage({
   const map = dotMap(directory, COUNTRY.geo);
   // El mapa de la portada es arte de píxel en ASCII (`AsciiMap`); `dotMap` da el encuadre.
 
-  // El zoom de la portada: hasta donde está pasando la emergencia, si hay una en curso.
-  // Sin emergencia (o archivada) se queda el país entero: HelpMaps es un puente de siempre
-  // y la emergencia es un modo encima. `ZOOM` es poco a propósito: tiene que seguir
-  // leyéndose la silueta del país (a 3,4 aumentos ya no se distinguía Venezuela).
-  const ZOOM = 1.8;
-  const focus =
-    map && emergency && emergency.status !== "archived"
-      ? emergencyFocus(directory, COUNTRY.geo, emergency.id, emergency.zones)
-      : null;
-  // El zoom crece ALREDEDOR del foco: `--fx/--fy` es dónde cae dentro del dibujo, en %.
-  // Así el foco no se mueve de sitio y el resto del país se derrama hacia fuera, por todo
-  // el fondo de la portada (`inicio.css`). El rótulo usa los mismos porcentajes.
-  const zoom = (() => {
-    if (!map || !focus) return null;
-    const [minX, minY, w, h] = map.viewBox.split(" ").map(Number) as [number, number, number, number];
-    return {
-      ["--fx" as string]: `${(((focus.x - minX) / w) * 100).toFixed(2)}%`,
-      ["--fy" as string]: `${(((focus.y - minY) / h) * 100).toFixed(2)}%`,
-      ["--zs" as string]: ZOOM,
-    };
-  })();
+  // Las emergencias en curso: ninguna, una o varias. Sin ninguna se queda el país entero:
+  // HelpMaps es un puente de siempre y la emergencia es un modo encima.
+  const events = activeEvents(emergency?.events ?? []);
+  const place = (e: EmergencyEvent) =>
+    e.regions.length ? e.regions.map(regionLabel).join(", ") : t("events.country");
+  // Dónde cae cada una en el dibujo (`--fx/--fy`). Una de todo el país no tiene punto.
+  const marks = events.flatMap((e) => {
+    const at = eventCenter(e, COUNTRY.regions);
+    if (!map || !at) return [];
+    const { x, y } = mapPercent(COUNTRY.geo, map.viewBox, at);
+    return [{ id: e.id, style: { ["--fx" as string]: x, ["--fy" as string]: y } }];
+  });
+  // El zoom crece ALREDEDOR del foco, así que sólo cabe con UNA: con varias el mapa se queda
+  // entero, las marca todas y las nombra en una lista. 1,8 es poco a propósito: a 3,4
+  // aumentos ya no se distinguía la silueta de Venezuela.
+  const zoom =
+    events.length === 1 && marks[0] ? { ...marks[0].style, ["--zs" as string]: 1.8 } : null;
   const total = directory.length.toLocaleString(lang);
   // En B, la cifra del mapa va redondeada a la centena («+500»), como en /organizaciones.
   const proof = roundedCount(directory.length, lang);
@@ -228,6 +225,24 @@ export default async function EntryPage({
 
         {map ? (
           <figure className="olp-map ilp-map">
+            {/* Los nombres van en una lista y no sobre cada punto: dos vecinas se taparían, y
+                una junto a la frontera (Mérida) se salía del cuadro. */}
+            {events.length > 0 ? (
+              <ul className="ilp-events">
+                {events.map((e) => (
+                  <li key={e.id}>
+                    <Link href={app()} className="ilp-focus-tag">
+                      <span className="ilp-focus-live" aria-hidden="true" />
+                      <span className="ilp-focus-txt">
+                        <b>{e.name}</b>
+                        <span>{place(e)}</span>
+                      </span>
+                      <Icon.chevron width={16} height={16} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {/* El escenario: recorta el zoom y funde los bordes. La proporción la da el
                 propio encuadre del país, así el hueco está reservado antes de pintar. */}
             <AsciiMap
@@ -253,22 +268,18 @@ export default async function EntryPage({
                 </div>
               ) : null}
 
-              {/* Al terminar el zoom: el foco late en el centro y se rotula. Va en HTML y
-                  no dentro del SVG para que no crezca con el zoom. */}
-              {zoom && emergency ? (
-                <Link href={app()} className="ilp-focus">
-                  {/* El foco es un carácter más del mapa, que va cambiando: late en ASCII. */}
-                  <span className="ilp-focus-glyph" aria-hidden="true" />
-                  <span className="ilp-focus-tag">
-                    <span className="ilp-focus-live" aria-hidden="true" />
-                    <span className="ilp-focus-txt">
-                      <b>{emergency.name}</b>
-                      {focus?.place ? <span>{regionLabel(focus.place)}</span> : null}
-                    </span>
-                    <Icon.chevron width={16} height={16} aria-hidden="true" />
-                  </span>
-                </Link>
-              ) : null}
+              {/* Dónde está cada una: un carácter más del mapa, que va cambiando. En HTML y no
+                  en el SVG para que no crezca con el zoom. */}
+              {marks.map((m) => (
+                <span
+                  key={m.id}
+                  className={zoom ? "ilp-focus" : "ilp-focus ilp-mark"}
+                  style={m.style}
+                  aria-hidden="true"
+                >
+                  <span className="ilp-focus-glyph" />
+                </span>
+              ))}
             </AsciiMap>
             {/* La leyenda: la cifra en grande y en vivo. En el teléfono, sobre el mapa (abajo
                 la tapa la tarjeta de las puertas); en escritorio se oculta y la misma cifra va

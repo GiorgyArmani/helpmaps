@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EmergencyRow } from "@/config/fromRow";
 import type { AffectedZone } from "@/domain/area";
+import type { EmergencyEvent } from "@/domain/emergencyEvents";
 
 // Reads and writes the registry. The gate is RLS: `emergencies_staff_read` lets any staff
 // member see the list, `emergencies_super_write` lets only a superadmin change it, and
@@ -83,6 +84,19 @@ export async function saveEmergencyArea(
 ): Promise<void> {
   const { error } = await sb.from("emergencies").update({ area: zones }).eq("id", id);
   if (error) throw error;
+}
+
+/** Guardar las emergencias en curso, y nada más de la fila. Mismo motivo que las zonas. */
+export async function saveEmergencyEvents(
+  sb: SupabaseClient,
+  id: string,
+  events: EmergencyEvent[],
+): Promise<void> {
+  // Con `.select()`: si RLS no deja escribir, el UPDATE toca cero filas SIN error, y quien
+  // anuncia una emergencia tiene que enterarse de que no salió.
+  const { data, error } = await sb.from("emergencies").update({ events }).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("no rows updated");
 }
 
 /**

@@ -5,8 +5,8 @@ import { Button, Field, Input, Notice, Select } from "@/ui/primitives";
 import { JsonField } from "@/features/registry/JsonField";
 import type { EmergencyDraft } from "@/data/emergencies";
 import type { EmergencyRow } from "@/config/fromRow";
+import { HAZARDS } from "@/domain/emergencyEvents";
 
-const HAZARDS = ["earthquake", "flood", "storm", "fire", "landslide", "conflict", "other"];
 
 /** A new emergency, valid enough to save as a draft and fill in from there. */
 export function blankEmergency(): EmergencyDraft {
@@ -94,7 +94,7 @@ export default function EmergencyForm({
         />
       </Field>
 
-      <Field label="Nombre del evento" hint="Lo que distingue dos emergencias del mismo país.">
+      <Field label="Nombre interno" hint="Sólo lo ve el equipo. Lo que se anuncia a la gente se edita en el mapa: Panel del equipo, Emergencias.">
         <Input
           value={draft.name}
           placeholder="Terremoto de Venezuela 2026"
@@ -132,7 +132,7 @@ export default function EmergencyForm({
         </Field>
         <Field
           label="Estado"
-          hint="Borrador no lo sirve ningún dominio. Archivada se sigue consultando, no se sigue editando."
+          hint="Es el estado del sitio de este país, no el de una emergencia. Para terminar una emergencia, usa Panel del equipo, Emergencias."
         >
           <Select
             value={draft.status}
