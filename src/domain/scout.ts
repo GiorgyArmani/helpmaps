@@ -275,6 +275,18 @@ export function signalsSchema(regionCodes: string[]): Record<string, unknown> {
   };
 }
 
+/** Más que esto no lo lee nadie, y las últimas de la lista son las que menos importan. */
+export const MAX_SIGNALS = 15;
+
+const titleWords = (title: string) => new Set(normalize(title).split(" ").filter((w) => w.length > 3));
+
+/** Dos titulares del mismo hecho: comparten al menos la mitad de las palabras del más corto. */
+function sameFact(a: string, b: string): boolean {
+  const [x, y] = [titleWords(a), titleWords(b)];
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared >= 3 && shared / Math.min(x.size, y.size) >= 0.5;
+}
+
 export const signalKey = (url: string, topic: Topic, region: string | null) => `${url}|${topic}|${region ?? ""}`;
 
 /** Lo que se acepta: la cita está en la fuente, y toda cifra del titular también. */
@@ -294,7 +306,8 @@ export function checkSignals(
     if (normalize(title).split(" ").some((w) => /^\d+$/.test(w) && !numbers.has(w))) continue;
     const region = regionCodes.find((c) => c === raw.region) ?? null;
     const key = signalKey(item.link, topic, region);
-    if (out.has(key)) continue;
+    if (out.has(key) || out.size >= MAX_SIGNALS) continue;
+    if ([...out.values()].some((s) => s.region === region && sameFact(s.title, title))) continue;
     out.set(key, {
       key,
       topic,

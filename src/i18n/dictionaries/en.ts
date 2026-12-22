@@ -726,8 +726,6 @@ const en: Partial<Dict> = {
   "situation.signalsTitle": "What has been reported in the last 30 days",
   "situation.auto": "Collected automatically from public sources. Open each one to confirm it.",
   "situation.source": "Source: {name}",
-  "situation.satTitle": "Heat spots seen by satellite",
-  "situation.sat": "NASA satellites detected heat in {n} areas of {country} in the last 24 hours. A heat spot can be a wildfire, an agricultural burn or an oil flare. Data from NASA FIRMS.",
   "situation.regionTitle": "Where to find help in {region}",
   "situation.regionMeta": "Donation centres, shelters and help in {region}",
   "situation.regionDesc": "Donation centres, shelters, community kitchens and hospitals in {region}, {country}, and what is happening in the state, with sources.",
@@ -1168,6 +1166,10 @@ const en: Partial<Dict> = {
   "layers.updatedMin": "Updated {n} min ago",
   "layers.updatedHours": "Updated {n} h ago",
 
+  "layers.heat": "What is happening",
+  "layers.heatHint": "Where reports from the last 7 days concentrate. By state, not the exact place.",
+  "heat.one": "{name}: 1 recent report",
+  "heat.n": "{name}: {n} recent reports",
   "layers.zones": "Affected areas",
   "layers.zonesHint": "Marked by the team running this emergency",
 
@@ -1181,10 +1183,6 @@ const en: Partial<Dict> = {
   "focus.inRegions": "{n} points in the area",
   "focus.near": "{n} within {km} km",
   "focus.missing": "HelpMaps has no {types} for this area.",
-  "focus.fireOne": "1 satellite heat spot within {km} km",
-  "focus.fires": "{n} satellite heat spots within {km} km",
-  "focus.show": "Show on map",
-  "focus.hide": "Hide",
   "focus.more": "See everything reported",
   "area.insideNeeds": "{n} asking for help",
   "area.intro":

@@ -16,6 +16,8 @@ export interface HazardLayers {
   intensity: boolean;
   /** Las zonas que declaró el equipo de esta emergencia. */
   zones: boolean;
+  /** Dónde se concentra lo que se reporta en las noticias. */
+  heat: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export default function LayersPanel({
   extraOn,
   onExtraChange,
   zones,
+  hasHeat,
   here,
   onZoneOpen,
 }: {
@@ -68,6 +71,8 @@ export default function LayersPanel({
   onExtraChange: (next: Record<string, boolean>) => void;
   /** Zonas afectadas declaradas por esta emergencia. */
   zones: AffectedZone[];
+  /** Si hay reportes recientes con los que pintar el mapa de calor. */
+  hasHeat: boolean;
   /**
    * Dónde está quien mira, si ya lo pidió. Sólo para contestarle si está dentro de una
    * zona, y ACÁ MISMO: esta coordenada no viaja a ninguna consulta ni a ninguna métrica.
@@ -95,7 +100,7 @@ export default function LayersPanel({
   // emergencia que no es un terremoto — que son justo las que esa emergencia tiene.
   const anyExtra = extra.length > 0;
   const anyZone = zones.length > 0;
-  if (!SEISMIC.enabled && !anyExtra && !anyZone) return null;
+  if (!SEISMIC.enabled && !anyExtra && !anyZone && !hasHeat) return null;
 
   /**
    * ¿Le tocó a quien está mirando?
@@ -110,6 +115,7 @@ export default function LayersPanel({
     layers.epicenters ||
     layers.intensity ||
     (anyZone && layers.zones) ||
+    (hasHeat && layers.heat) ||
     Object.values(extraOn).some(Boolean);
   // Only the bands this event actually reached. A legend running to "X — very heavy" on
   // a map whose worst contour is VI reads as a forecast of what is still coming.
@@ -158,6 +164,23 @@ export default function LayersPanel({
           que dice si lo de abajo está vivo, así que va donde se lee sin desplazar. */}
       {SEISMIC.enabled && state.updatedAt !== null ? (
         <p className="layers-fresh">{freshness(t, state.updatedAt)}</p>
+      ) : null}
+
+      {hasHeat ? (
+        <label className="layers-opt">
+          <input
+            type="checkbox"
+            checked={layers.heat}
+            onChange={(e) => onChange({ ...layers, heat: e.target.checked })}
+          />
+          <span className="layers-opt-ic">
+            <Icon.news />
+          </span>
+          <span className="layers-opt-txt">
+            <b>{t("layers.heat")}</b>
+            <small>{t("layers.heatHint")}</small>
+          </span>
+        </label>
       ) : null}
 
       {anyZone ? (

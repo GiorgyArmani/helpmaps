@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { IS_HUB, LANGUAGE, siteUrl } from "@/config";
-import { translator, type Translate } from "@/i18n";
+import { translator } from "@/i18n";
 import { currentEmergency, getSite } from "@/server/emergency";
-import { countryFires } from "@/server/fires";
 import { supabasePublic } from "@/lib/supabase/server";
 import { fetchBulletins } from "@/data/news";
 import { fetchSignals } from "@/data/signals";
@@ -28,17 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = t("situation.title", { country });
   const description = t("situation.metaDesc", { country });
   return { title, description, alternates: { canonical: "/situacion" }, openGraph: { title, description } };
-}
-
-async function Satellite({ code, country, t }: { code: string; country: string; t: Translate }) {
-  const fires = await countryFires(code);
-  if (!fires) return null;
-  return (
-    <section className="olp-band" aria-labelledby="sit-sat">
-      <h2 id="sit-sat" className="olp-h2">{t("situation.satTitle")}</h2>
-      <p className="olp-sub">{t("situation.sat", { n: fires.length.toLocaleString(LANGUAGE.default), country })}</p>
-    </section>
-  );
 }
 
 export default async function SituationPage() {
@@ -107,11 +94,6 @@ export default async function SituationPage() {
           <Signals signals={signals} regions={country.regions} lang={lang} t={t} />
         </section>
       ) : null}
-
-      {/* La NASA tarda unos segundos la primera vez: el resto de la página no la espera. */}
-      <Suspense fallback={<div className="olp-band"><div className="skel sit-skel" /></div>}>
-        <Satellite code={country.code} country={country.name} t={t} />
-      </Suspense>
 
       {bulletin ? (
         <section className="olp-band sit-press" aria-labelledby="sit-press">

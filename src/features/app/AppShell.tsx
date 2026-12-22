@@ -23,7 +23,10 @@ import { buildingLayers, defaultLayerState, mapLayers } from "@/domain/layers";
 import type { AffectedZone } from "@/domain/area";
 import type { EmergencyEvent } from "@/domain/emergencyEvents";
 import EmergencyBanner from "@/features/emergency/EmergencyBanner";
-import { connect, focusEvent, focusZone, type Focus } from "@/features/area/focus";
+import { fetchSignals } from "@/data/signals";
+import type { Signal } from "@/domain/scout";
+import { heatByRegion, type HeatSpot } from "@/domain/heat";
+import { connect, focusEvent, focusRegion, focusZone, type Focus } from "@/features/area/focus";
 import FocusHead from "@/features/area/FocusHead";
 import { ZoneDrawBar, type ZoneDraft } from "@/features/area/ZoneEditor";
 import { useStaffSession } from "@/features/admin/useStaffSession";
@@ -200,6 +203,9 @@ function navUrl(entry: NavEntry<View>): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** Estable entre renders: un `[]` nuevo cada vez redibujaría la capa. */
+const NO_HEAT: HeatSpot[] = [];
+
 /**
  * The country app.
  *
@@ -281,6 +287,7 @@ export default function AppShell({
     // mí?», que es la pregunta con la que entra la mayoría. Apagarlas es una decisión de
     // quien mira, no un valor por defecto.
     zones: true,
+    heat: true,
   }));
   // Las capas que declara ESTA emergencia. Vacío en un despliegue que todavía no adoptó la
   // tabla, y entonces el panel muestra solo los interruptores sísmicos de siempre.
@@ -290,7 +297,6 @@ export default function AppShell({
   // El mapa principal dibuja las capas 2D; las de edificios 3D no se dibujan acá porque
   // son otro renderizador entero, y solo alimentan el botón que lleva a su vista.
   const extraLayers = useMemo(() => mapLayers(declaredLayers), [declaredLayers]);
-  const firesLayer = extraLayers.find((l) => l.url === "/api/satellite/fires");
   const scenes3d = useMemo(() => buildingLayers(declaredLayers), [declaredLayers]);
   // Se siembra una vez, desde lo que cada capa declara para sí. La emergencia la resuelve
   // el servidor por request y no cambia mientras la pestaña está abierta, así que no hay
@@ -464,6 +470,8 @@ export default function AppShell({
 
   const openFocus = useCallback((next: Focus) => {
     setFocus(next);
+    // Un tipo, un estado o una búsqueda de antes dejaría la zona vacía sin que se vea por qué.
+    setFilter(EMPTY_FILTER);
     setPanelTab("points");
     // La hoja SUBE. Con ella abajo, abrir una zona dejaba la respuesta —quién hay dentro—
     // asomando dos líneas por el borde inferior: el mapa se movía y no pasaba nada más.
@@ -472,6 +480,27 @@ export default function AppShell({
     // Desde el aviso se llega con cualquier cosa abierta, y la respuesta está en la lista.
     navReset();
   }, [navReset]);
+  // Lo que se reporta en el país. Una vez por visita: se escribe una vez al día.
+  const [signals, setSignals] = useState<Signal[] | null>(null);
+  const emergencyId = emergency?.id;
+  useEffect(() => {
+    const sb = getSupabase();
+    let alive = true;
+    void (sb && emergencyId ? fetchSignals(sb, emergencyId) : Promise.resolve([])).then((s) => {
+      if (alive) setSignals(s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [emergencyId]);
+  const heat = useMemo(() => heatByRegion(signals ?? [], site.country.regions), [signals, site.country.regions]);
+  const openRegion = useCallback(
+    (code: string) => {
+      const region = site.country.regions.find((r) => r.code === code);
+      if (region) openFocus(focusRegion(region));
+    },
+    [openFocus, site.country.regions],
+  );
   const openZone = useCallback(
     (zone: AffectedZone) => openFocus(focusZone(zone, events, site.country.regions)),
     [openFocus, events, site.country.regions],
@@ -1054,6 +1083,8 @@ export default function AppShell({
         editingZoneId={zoneDraft?.id ?? null}
         onZoneSelect={openZone}
         focus={mapFocus}
+        heat={layers.heat ? heat : NO_HEAT}
+        onHeatSelect={openRegion}
       />
 
       {/* Aparece cuando hay ALGO que mostrar en 3D: un conjunto de edificios, o los puntos
@@ -1090,6 +1121,7 @@ export default function AppShell({
           extraOn={extraOn}
           onExtraChange={setExtraOn}
           zones={zones}
+          hasHeat={heat.length > 0}
           here={myLocation.fix}
           onZoneOpen={openZone}
         />
@@ -1403,15 +1435,8 @@ export default function AppShell({
               key={focus.key}
               focus={focus}
               connected={connected}
-              emergencyId={emergency?.id ?? null}
-              firesUrl={firesLayer?.url ?? null}
-              firesOn={firesLayer ? extraOn[firesLayer.id] === true : false}
-              onFires={() => {
-                if (!firesLayer) return;
-                // En el teléfono la hoja tapa el mapa, que es justo lo que se pidió ver.
-                if (!extraOn[firesLayer.id]) setOpen(false);
-                setExtraOn((on) => ({ ...on, [firesLayer.id]: !on[firesLayer.id] }));
-              }}
+              ready={!loading || physical.length > 0}
+              signals={signals}
               onClose={() => setFocus(null)}
             />
           ) : null}

@@ -40,18 +40,6 @@ update public.emergencies e
        )
  where e.slug = 've-terremoto-2026';
 
--- La capa de satélite del mapa. Se apaga por defecto: son cientos de puntos y taparían los
--- lugares de ayuda a quien no la pidió.
-update public.emergencies
-   set layers = coalesce(layers, '[]'::jsonb) || '[
-         {"id": "focos-satelite", "label": "Focos de calor", "kind": "geojson",
-          "url": "/api/satellite/fires", "color": "#d9480f", "defaultOn": false,
-          "hint": "Vistos por satélite en las últimas 24 horas. Puede ser un incendio, una quema agrícola o un mechurrio.",
-          "attribution": "Focos de calor: NASA FIRMS (VIIRS)."}
-       ]'::jsonb
- where slug = 've-terremoto-2026'
-   and not coalesce(layers, '[]'::jsonb) @> '[{"id": "focos-satelite"}]'::jsonb;
-
--- Comprobación: tienen que salir 33 fuentes y 1 capa.
-select slug, jsonb_array_length(news->'feeds') as fuentes, jsonb_array_length(layers) as capas
+-- Comprobación: tienen que salir 33 fuentes.
+select slug, jsonb_array_length(news->'feeds') as fuentes
   from public.emergencies;

@@ -84,7 +84,6 @@
 
 .sit-press p { max-width: 68ch; line-height: 1.6; }
 .sit-press .bul-list { max-width: 68ch; overflow-wrap: anywhere; }
-.sit-skel { height: 96px; border-radius: 14px; }
 
 .sit-foot {
   display: flex;

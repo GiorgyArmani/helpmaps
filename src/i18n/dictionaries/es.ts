@@ -805,8 +805,6 @@ const es = {
   "situation.signalsTitle": "Lo que se ha reportado en los últimos 30 días",
   "situation.auto": "Recopilado automáticamente de fuentes públicas. Abre cada una para confirmarla.",
   "situation.source": "Fuente: {name}",
-  "situation.satTitle": "Focos de calor vistos por satélite",
-  "situation.sat": "Los satélites de la NASA detectaron calor en {n} zonas de {country} en las últimas 24 horas. Un foco puede ser un incendio forestal, una quema agrícola o un mechurrio petrolero. Datos de NASA FIRMS.",
   "situation.regionTitle": "Dónde hay ayuda en {region}",
   "situation.regionMeta": "Centros de acopio, refugios y ayuda en {region}",
   "situation.regionDesc": "Centros de acopio, refugios, comedores y hospitales en {region}, {country}, y lo que está pasando en el estado, con sus fuentes.",
@@ -1502,6 +1500,10 @@ const es = {
   "layers.updatedMin": "Actualizado hace {n} min",
   "layers.updatedHours": "Actualizado hace {n} h",
 
+  "layers.heat": "Qué está pasando",
+  "layers.heatHint": "Dónde se concentran los reportes de los últimos 7 días. Es por estado, no el lugar exacto.",
+  "heat.one": "{name}: 1 reporte reciente",
+  "heat.n": "{name}: {n} reportes recientes",
   "layers.zones": "Zonas afectadas",
   "layers.zonesHint": "Las marca el equipo que atiende la emergencia",
 
@@ -1516,10 +1518,6 @@ const es = {
   "focus.inRegions": "{n} puntos en la zona",
   "focus.near": "{n} a menos de {km} km",
   "focus.missing": "No hay {types} en HelpMaps para esta zona.",
-  "focus.fireOne": "1 foco de calor por satélite a menos de {km} km",
-  "focus.fires": "{n} focos de calor por satélite a menos de {km} km",
-  "focus.show": "Ver en el mapa",
-  "focus.hide": "Ocultar",
   "focus.more": "Ver todo lo reportado",
   "area.insideNeeds": "{n} piden ayuda",
   "area.intro":

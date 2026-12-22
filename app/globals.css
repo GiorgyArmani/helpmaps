@@ -11790,6 +11790,17 @@ fieldset.fieldset {
    pantalla— y sólo tiñe lo que hay que leer. El borde sigue diciendo por dónde pasa.
    Una regla de CSS gana sobre el atributo de presentación que escribe Leaflet, así que
    esto no obliga a redibujar ningún polígono. */
+/* Redonda también para el dedo: las esquinas de la imagen no son la mancha. */
+.heatspot {
+  border-radius: 50%;
+  transition: opacity var(--t-ui) var(--ease);
+}
+
+.map-near .heatspot {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 .map-near .zonepoly {
   fill-opacity: 0.05;
 }
@@ -11902,11 +11913,6 @@ fieldset.fieldset {
   margin-top: 2px;
   font-size: 0.75rem;
   color: var(--mut-track);
-}
-
-.focus-row-act {
-  flex: 0 0 auto;
-  font-weight: 700;
 }
 
 .focus-more {

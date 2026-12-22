@@ -59,6 +59,10 @@ export function focusZone(zone: AffectedZone, events: EmergencyEvent[], regions:
   };
 }
 
+export function focusRegion(region: Region): Focus {
+  return { key: `region:${region.code}`, label: region.name, zones: [], regions: [region.code] };
+}
+
 export function connect(focus: Focus, centers: Center[]): Connected {
   if (focus.zones.length > 0) return splitByZones(focus.zones, centers.filter(hasCoords));
   // Sin zona dibujada, lo más fino que se sabe es el estado.

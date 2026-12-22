@@ -23,6 +23,7 @@ import type { Center } from "@/domain/types";
 import type { IntensityContour, Quake } from "@/domain/hazard";
 import type { GeoJsonObject } from "geojson";
 import type { AffectedZone } from "@/domain/area";
+import type { HeatSpot } from "@/domain/heat";
 import { ringCenter } from "@/domain/area";
 import { zoneColor, zoneFillOpacity } from "@/features/map/zoneStyle";
 import type { EmergencyLayer } from "@/domain/layers";
@@ -78,6 +79,9 @@ interface Props {
   editingZoneId: string | null;
   /** Abrir una zona: quién hay dentro y qué está pasando ahí. */
   onZoneSelect: (zone: AffectedZone) => void;
+  /** El mapa de calor de lo que se reporta. Vacío si la capa está apagada. */
+  heat: HeatSpot[];
+  onHeatSelect: (code: string) => void;
   /** Lo abierto ahora mismo: sus zonas se marcan más gruesas y el mapa encuadra `bounds`. */
   focus: { key: string; zoneIds: string[]; bounds: [number, number][] } | null;
 }
@@ -196,6 +200,8 @@ export default function MapCanvas({
   editingZoneId,
   onZoneSelect,
   focus,
+  heat,
+  onHeatSelect,
 }: Props) {
   const site = useSite();
   const helpers = useSiteHelpers();
@@ -237,6 +243,7 @@ export default function MapCanvas({
   const ringRef = useRef<[number, number][] | null>(draftRing);
   const ringChangeRef = useRef(onDraftRingChange);
   const zoneSelectRef = useRef(onZoneSelect);
+  const heatSelectRef = useRef(onHeatSelect);
   const [ready, setReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState(false);
@@ -258,7 +265,8 @@ export default function MapCanvas({
 
   useEffect(() => {
     zoneSelectRef.current = onZoneSelect;
-  }, [onZoneSelect]);
+    heatSelectRef.current = onHeatSelect;
+  }, [onZoneSelect, onHeatSelect]);
 
   // ── init ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -356,6 +364,49 @@ export default function MapCanvas({
       mountedRef.current = {};
     };
   }, []);
+
+  // ── mapa de calor de lo que se reporta ──────────────────────────────────
+  //
+  // Una mancha difusa por estado, del tamaño aproximado de un estado: la fuente dice el
+  // estado y no la calle, y un punto nítido prometería una precisión que no hay. Va en su
+  // propio panel, debajo de zonas y pines, y se borra al acercarse (`.map-near`).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || heat.length === 0) return;
+    let cancelled = false;
+    let layer: LayerGroup | null = null;
+
+    void (async () => {
+      const L = (await import("leaflet")).default;
+      if (cancelled || !mapRef.current) return;
+      if (!map.getPane("heat")) map.createPane("heat").style.zIndex = "350";
+      layer = L.layerGroup().addTo(map);
+      for (const spot of heat) {
+        const color = zoneColor(spot.level > 0.5 ? 3 : 2);
+        const core = 0.25 + 0.25 * spot.level;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><radialGradient id="g"><stop offset="0" stop-color="${color}" stop-opacity="${core}"/><stop offset=".45" stop-color="${color}" stop-opacity="${core * 0.5}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient><circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>`;
+        const meters = (45 + 35 * spot.level) * 1000;
+        const blob = L.imageOverlay(
+          `data:image/svg+xml,${encodeURIComponent(svg)}`,
+          L.latLng(spot.lat, spot.lng).toBounds(meters * 2),
+          { pane: "heat", interactive: true, className: "heatspot", alt: spot.name },
+        );
+        blob
+          .bindTooltip(t(spot.count === 1 ? "heat.one" : "heat.n", { name: spot.name, n: spot.count }), { sticky: true })
+          .on("click", () => {
+            // En el teléfono el rótulo se quedaba flotando después del toque.
+            blob.closeTooltip();
+            heatSelectRef.current(spot.code);
+          })
+          .addTo(layer);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      layer?.remove();
+    };
+  }, [ready, heat, t]);
 
   // ── seismic overlay ─────────────────────────────────────────────────────
   //
@@ -924,6 +975,8 @@ export default function MapCanvas({
     const map = mapRef.current;
     if (!map || !ready) return;
     if (!region) {
+      // Al abrir una zona se limpia el filtro: el encuadre ya es el suyo, no el del país.
+      if (focus) return;
       map.flyTo(site.country.geo.center, site.country.geo.zoom, { duration: 0.6 });
       return;
     }

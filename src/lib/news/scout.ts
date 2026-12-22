@@ -5,7 +5,7 @@ import { createSiteHelpers } from "@/config";
 import type { Headline } from "@/lib/news/feeds";
 import { BORDERS } from "~/config/borders";
 import { pointInRing } from "@/domain/area";
-import { checkSignals, signalsSchema, type Signal } from "@/domain/scout";
+import { checkSignals, MAX_SIGNALS, signalsSchema, type Signal } from "@/domain/scout";
 import { askModel } from "@/lib/news/model";
 import {
   checkFindings,
@@ -113,8 +113,9 @@ export async function findSignals(headlines: Headline[], emergency: ResolvedEmer
       "quote: frase copiada LITERAL que lo demuestra.",
       `region: el código del estado donde pasa, o "none" si es de todo el país o no se dice.`,
       "",
-      "Si varias publicaciones cuentan el mismo hecho, una sola señal, con la más completa.",
-      "NO son señales: partidos, elecciones, declaraciones políticas, detenciones, crímenes, sucesos de una sola persona, deportes, farándula, opinión, anuncios comerciales ni trámites.",
+      `Elige como máximo ${MAX_SIGNALS}, de la más a la menos importante. Una señal sirve si alguien en ${country.name} haría algo distinto al leerla: protegerse, buscar ayuda, darla o cambiar un viaje. Si dudas, déjala fuera; pocas y buenas es lo correcto.`,
+      "Un mismo hecho es UNA señal, con la publicación más completa y reciente, aunque la cuenten varios medios con otras cifras.",
+      "NO son señales: partidos, elecciones, declaraciones políticas, detenciones, crímenes, sucesos de una sola persona, deportes, farándula, cultura, animales, curiosidades, marcas, economía general, estudios, protestas laborales, opinión, anuncios comerciales ni trámites.",
       "No pongas nombres de víctimas, de particulares ni de menores.",
       `Descarta lo que pase fuera de ${country.name}.`,
       "",
