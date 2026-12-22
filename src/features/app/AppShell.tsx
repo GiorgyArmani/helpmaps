@@ -23,7 +23,8 @@ import { buildingLayers, defaultLayerState, mapLayers } from "@/domain/layers";
 import type { AffectedZone } from "@/domain/area";
 import type { EmergencyEvent } from "@/domain/emergencyEvents";
 import EmergencyBanner from "@/features/emergency/EmergencyBanner";
-import { pointInRing } from "@/domain/area";
+import { connect, focusEvent, focusZone, type Focus } from "@/features/area/focus";
+import FocusHead from "@/features/area/FocusHead";
 import { ZoneDrawBar, type ZoneDraft } from "@/features/area/ZoneEditor";
 import { useStaffSession } from "@/features/admin/useStaffSession";
 import AccountPanel from "@/features/account/AccountPanel";
@@ -289,6 +290,7 @@ export default function AppShell({
   // El mapa principal dibuja las capas 2D; las de edificios 3D no se dibujan acá porque
   // son otro renderizador entero, y solo alimentan el botón que lleva a su vista.
   const extraLayers = useMemo(() => mapLayers(declaredLayers), [declaredLayers]);
+  const firesLayer = extraLayers.find((l) => l.url === "/api/satellite/fires");
   const scenes3d = useMemo(() => buildingLayers(declaredLayers), [declaredLayers]);
   // Se siembra una vez, desde lo que cada capa declara para sí. La emergencia la resuelve
   // el servidor por request y no cambia mientras la pestaña está abierta, así que no hay
@@ -318,13 +320,13 @@ export default function AppShell({
   /** La zona a medio dibujar. La miran el panel, el mapa y la barra de dibujo. */
   const [zoneDraft, setZoneDraft] = useState<ZoneDraft | null>(null);
   /**
-   * La zona ABIERTA: la que alguien tocó para ver qué hay dentro.
+   * Lo ABIERTO: la zona o la emergencia que alguien tocó para ver qué hay ahí.
    *
    * Dibujarla contesta «hasta dónde llegó»; abrirla contesta la siguiente, que es la que
    * de verdad mueve a alguien: «y ahí dentro, ¿qué hay?». La lista del panel pasa a ser
    * la de esa zona y el mapa la encuadra.
    */
-  const [zoneFocus, setZoneFocus] = useState<AffectedZone | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
   const drawingZone = zoneDraft?.drawing === true;
 
   const setZoneRing = useCallback((ring: [number, number][]) => {
@@ -460,21 +462,20 @@ export default function AppShell({
   const [open, setOpen] = useState(initialAction === "needs");
   const [folded, setFolded] = useState(false);
 
-  const openZone = useCallback((zone: AffectedZone) => {
-    setZoneFocus(zone);
-    // El filtro es geométrico: lo que caiga dentro del anillo, sea del estado que sea.
-    setFilter((f) => ({ ...f, zone: zone.ring }));
+  const openFocus = useCallback((next: Focus) => {
+    setFocus(next);
     setPanelTab("points");
     // La hoja SUBE. Con ella abajo, abrir una zona dejaba la respuesta —quién hay dentro—
     // asomando dos líneas por el borde inferior: el mapa se movía y no pasaba nada más.
     setOpen(true);
     setFolded(false);
-  }, []);
-
-  const closeZone = useCallback(() => {
-    setZoneFocus(null);
-    setFilter((f) => ({ ...f, zone: null }));
-  }, []);
+    // Desde el aviso se llega con cualquier cosa abierta, y la respuesta está en la lista.
+    navReset();
+  }, [navReset]);
+  const openZone = useCallback(
+    (zone: AffectedZone) => openFocus(focusZone(zone, events, site.country.regions)),
+    [openFocus, events, site.country.regions],
+  );
 
   const [toast, setToast] = useState<string | null>(null);
   // Loaded the first time the panel is opened, not with the map: most visits never open
@@ -563,28 +564,28 @@ export default function AppShell({
   const physical = useMemo(() => centers.filter((c) => !isDigital(c)), [centers]);
   const digitalAll = useMemo(() => centers.filter(isDigital), [centers]);
   // Buscando, primero lo que TIENE lo que se escribió: ver `rankByQuery`.
-  const visible = useMemo(
-    () => rankByQuery(filterCenters(physical, filter), filter.query),
-    [physical, filter],
+  // Lo conectado con lo abierto, SIN los demás filtros: una zona tiene los puntos que tiene,
+  // y marcar «Refugios» cambia lo que se mira, no lo que hay.
+  const connected = useMemo(() => (focus ? connect(focus, physical) : null), [focus, physical]);
+  /** Los mismos, por id y en orden: primero los de dentro, luego del más cercano al más lejano. */
+  const linked = useMemo(
+    () => (connected ? new Map([...connected.inside, ...connected.near].map((c, i) => [c.id, i])) : null),
+    [connected],
   );
-  /**
-   * Lo que hay dentro de la zona abierta, SIN los demás filtros.
-   *
-   * Sobre `visible` no: esa lista lleva encima el tipo que se haya marcado y lo que se
-   * esté buscando, así que tocar «Refugios» hacía que la cabecera dijera «56 puntos
-   * dentro» de una zona que tiene 186. Una zona tiene los que tiene; lo que cambia con
-   * los filtros es lo que se está MIRANDO, y de eso ya informa la fila de contadores.
-   *
-   * El recuento de los que piden algo sale de `pointsNeedingHelp` —la misma función que
-   * la barra de abajo— y no de `hasNeed` a secas: aquélla cuenta también los cerrados, y
-   * un punto cerrado que dejó escrito lo que le hacía falta ya no está pidiendo ayuda.
-   * Dos cifras de lo mismo en la misma pantalla tienen que salir de la misma pregunta.
-   */
-  const zoneInside = useMemo(
-    () => (zoneFocus ? filterCenters(physical, { ...EMPTY_FILTER, zone: zoneFocus.ring }) : []),
-    [zoneFocus, physical],
-  );
-  const zoneNeeds = useMemo(() => pointsNeedingHelp(zoneInside).length, [zoneInside]);
+  const visible = useMemo(() => {
+    const list = filterCenters(physical, { ...filter, zone: linked ? new Set(linked.keys()) : null });
+    if (linked) list.sort((a, b) => linked.get(a.id)! - linked.get(b.id)!);
+    return rankByQuery(list, filter.query);
+  }, [physical, filter, linked]);
+  const mapFocus = useMemo(() => {
+    if (!focus || !connected) return null;
+    const points = [...connected.inside, ...connected.near].filter(hasCoords);
+    return {
+      key: focus.key,
+      zoneIds: focus.zones.map((z) => z.id),
+      bounds: [...focus.zones.flatMap((z) => z.ring), ...points.map((c): [number, number] => [c.lat, c.lng])],
+    };
+  }, [focus, connected]);
   // Sin `zone`: una iniciativa digital no está DENTRO de ninguna zona —no tiene sede, sirve
   // regiones enteras— y esconderla al abrir un área quitaría de en medio justo a quien sí
   // puede ayudar ahí sin estar ahí.
@@ -706,14 +707,12 @@ export default function AppShell({
       saved: account.favourites,
       mode: feedMode,
     });
-    if (!zoneFocus) return all;
+    if (!linked) return all;
     // Lo de HelpMaps sobrevive a la zona: habla a todo el país, también a quien mira un
     // barrio.
     return all.filter(
       (item) =>
-        item.official ||
-        (hasCoords(item.center) &&
-          pointInRing(zoneFocus.ring, item.center.lat, item.center.lng)),
+        item.official || linked.has(item.center.id),
     );
   }, [
     allCenters,
@@ -724,7 +723,7 @@ export default function AppShell({
     myLocation.fix,
     account.favourites,
     feedMode,
-    zoneFocus,
+    linked,
   ]);
 
   // Con un filtro de sitio puesto —una región, o una zona afectada abierta— la barra de
@@ -732,8 +731,8 @@ export default function AppShell({
   // mientras la lista enseña un barrio, los dos números de la misma pantalla se
   // contradicen y el grande hace pequeño al que importa.
   const needing = useMemo(
-    () => pointsNeedingHelp(filter.region || filter.zone ? visible : physical),
-    [visible, physical, filter.region, filter.zone],
+    () => pointsNeedingHelp(filter.region || linked ? visible : physical),
+    [visible, physical, filter.region, linked],
   );
   const selected: Center | null = useMemo(
     () =>
@@ -906,6 +905,11 @@ export default function AppShell({
   useLayoutEffect(() => {
     if (!showingDetailNow && listRef.current) listRef.current.scrollTop = listScroll.current;
   }, [showingDetailNow]);
+  // Abrir una zona o una emergencia empieza por su cabecera, no por donde iba la lista.
+  const focusKey = focus?.key;
+  useLayoutEffect(() => {
+    if (focusKey && listRef.current) listRef.current.scrollTop = 0;
+  }, [focusKey]);
 
   /** Cierra la pantalla de arriba y vuelve a la de debajo — la de verdad, no la lista. */
   function back() {
@@ -1044,12 +1048,12 @@ export default function AppShell({
         draftPin={view === "admin" ? draftPin : null}
         onDraftPinMove={moveDraftPin}
         zones={zones}
-        showZones={layers.zones}
+        showZones={layers.zones || focus !== null}
         draftRing={drawingZone ? (zoneDraft?.ring ?? []) : null}
         onDraftRingChange={setZoneRing}
         editingZoneId={zoneDraft?.id ?? null}
         onZoneSelect={openZone}
-        focusZoneId={zoneFocus?.id ?? null}
+        focus={mapFocus}
       />
 
       {/* Aparece cuando hay ALGO que mostrar en 3D: un conjunto de edificios, o los puntos
@@ -1100,7 +1104,10 @@ export default function AppShell({
             Y se muestra con o sin modo mantenimiento: un aviso sin mantenimiento es el
             caso corriente —"estos datos son de prueba", "el equipo está reverificando"—
             y antes no había forma de decirlo sin apagar el mapa entero. */}
-        <EmergencyBanner events={events} />
+        <EmergencyBanner
+          events={events}
+          onOpen={(event) => openFocus(focusEvent(event, zones, site.country.regions))}
+        />
         {bannerText ? (
           <div className="maint-banner" role="status">
             <Icon.alert />
@@ -1390,35 +1397,23 @@ export default function AppShell({
             </div>
           ) : null}
 
-          {/* La zona abierta, encima de su propia lista.
-              Dice tres cosas y en este orden: cuál es, cuánto de grave, y qué hay dentro
-              —cuántos puntos y cuántos de ellos están pidiendo algo—. La nota de quien la
-              dibujó va debajo: es lo único de acá que no sale de un cálculo, sino de
-              alguien que estuvo ahí. */}
-          {zoneFocus && activeView === "list" ? (
-            <div className={`zonehead zonehead-s${zoneFocus.severity}`}>
-              <button
-                type="button"
-                className="listhead-back"
-                onClick={closeZone}
-                aria-label={t("common.close")}
-                title={t("common.close")}
-              >
-                <Icon.close />
-              </button>
-              <div className="zonehead-main">
-                <b>{zoneFocus.label}</b>
-                <span className="zonehead-meta">
-                  {t(`area.sev.${zoneFocus.severity}` as DictKey)}
-                  {" · "}
-                  {t(zoneInside.length === 1 ? "area.insideOne" : "area.insideN", {
-                    n: zoneInside.length,
-                  })}
-                  {zoneNeeds > 0 ? ` · ${t("area.insideNeeds", { n: zoneNeeds })}` : ""}
-                </span>
-                {zoneFocus.note ? <em className="zonehead-note">{zoneFocus.note}</em> : null}
-              </div>
-            </div>
+          {/* Lo abierto —zona o emergencia—, encima de su propia lista. */}
+          {focus && connected && activeView === "list" ? (
+            <FocusHead
+              key={focus.key}
+              focus={focus}
+              connected={connected}
+              emergencyId={emergency?.id ?? null}
+              firesUrl={firesLayer?.url ?? null}
+              firesOn={firesLayer ? extraOn[firesLayer.id] === true : false}
+              onFires={() => {
+                if (!firesLayer) return;
+                // En el teléfono la hoja tapa el mapa, que es justo lo que se pidió ver.
+                if (!extraOn[firesLayer.id]) setOpen(false);
+                setExtraOn((on) => ({ ...on, [firesLayer.id]: !on[firesLayer.id] }));
+              }}
+              onClose={() => setFocus(null)}
+            />
           ) : null}
           {/* «Cerca» sustituye el cuerpo de la lista, no el panel: el pie con privacidad y
               términos se queda: es la pestaña que pide la ubicación, y esconder ahí el

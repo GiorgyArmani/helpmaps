@@ -172,3 +172,38 @@ export function zoneId(label: string, taken: Set<string>): string {
   while (taken.has(`${base}-${n}`)) n += 1;
   return `${base}-${n}`;
 }
+
+/** Hasta dónde un punto fuera de la zona sigue siendo ayuda para quien está en ella. */
+export const NEAR_KM = 30;
+
+/** Kilómetros en línea recta de un punto al borde de la zona. Dentro, 0. */
+export function kmToRing(ring: [number, number][], lat: number, lng: number): number {
+  if (pointInRing(ring, lat, lng)) return 0;
+  // Plano local centrado en el punto: a esta escala el error es de metros.
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180);
+  const flat = ring.map(([a, b]) => [(b - lng) * kx, (a - lat) * 110.57] as const);
+  let best = Infinity;
+  flat.forEach(([ax, ay], i) => {
+    const [bx, by] = flat[(i + 1) % flat.length]!;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  });
+  return best;
+}
+
+/** Lo que está dentro de alguna de las zonas y lo que queda cerca, de más a menos próximo. */
+export function splitByZones<T extends { lat: number; lng: number }>(
+  zones: AffectedZone[],
+  points: T[],
+): { inside: T[]; near: T[] } {
+  const inside: T[] = [];
+  const near: { p: T; km: number }[] = [];
+  for (const p of points) {
+    const km = Math.min(...zones.map((z) => kmToRing(z.ring, p.lat, p.lng)));
+    if (km === 0) inside.push(p);
+    else if (km <= NEAR_KM) near.push({ p, km });
+  }
+  return { inside, near: near.sort((a, b) => a.km - b.km).map((n) => n.p) };
+}

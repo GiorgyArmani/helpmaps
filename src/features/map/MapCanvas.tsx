@@ -78,8 +78,8 @@ interface Props {
   editingZoneId: string | null;
   /** Abrir una zona: quién hay dentro y qué está pasando ahí. */
   onZoneSelect: (zone: AffectedZone) => void;
-  /** La zona abierta ahora mismo. El mapa la encuadra y la marca más gruesa. */
-  focusZoneId: string | null;
+  /** Lo abierto ahora mismo: sus zonas se marcan más gruesas y el mapa encuadra `bounds`. */
+  focus: { key: string; zoneIds: string[]; bounds: [number, number][] } | null;
 }
 
 /**
@@ -195,7 +195,7 @@ export default function MapCanvas({
   onDraftRingChange,
   editingZoneId,
   onZoneSelect,
-  focusZoneId,
+  focus,
 }: Props) {
   const site = useSite();
   const helpers = useSiteHelpers();
@@ -454,7 +454,7 @@ export default function MapCanvas({
         if (zone.id === editingZoneId) continue;
 
         const color = zoneColor(zone.severity);
-        const open = zone.id === focusZoneId;
+        const open = focus?.zoneIds.includes(zone.id) === true;
         const poly = L.polygon(zone.ring, {
           color,
           // La abierta se dibuja más gruesa: con tres zonas encima, el panel de al lado
@@ -522,7 +522,7 @@ export default function MapCanvas({
     return () => {
       cancelled = true;
     };
-  }, [ready, zones, showZones, editingZoneId, focusZoneId, draftRing === null, t]);
+  }, [ready, zones, showZones, editingZoneId, focus?.key, draftRing === null, t]);
 
   // ── el anillo que se está dibujando ─────────────────────────────────────
   //
@@ -892,27 +892,32 @@ export default function MapCanvas({
 
   // ── el encuadre sigue a la zona abierta ─────────────────────────────────
   //
-  // `flyToBounds` y no `flyTo` al centro: lo que hay que ver es la zona ENTERA, y su
-  // tamaño lo decide quien la dibujó —puede ser un barrio o media costa—, así que un zoom
-  // fijo se quedaría corto o largo. El relleno deja sitio para el panel que se abre al
-  // lado y para el rótulo, que va en el centro.
+  // `flyToBounds` y no `flyTo` al centro: lo que hay que ver es la zona ENTERA con sus
+  // puntos, y su tamaño lo decide quien la dibujó. Depende de la clave y no de `focus`: al
+  // refrescarse los puntos no se le quita el mapa de las manos a quien lo está moviendo.
   useEffect(() => {
-    if (!ready || !focusZoneId) return;
     const map = mapRef.current;
-    const zone = zones.find((z) => z.id === focusZoneId);
-    if (!map || !zone) return;
+    if (!ready || !map || !focus || focus.bounds.length === 0) return;
     let cancelled = false;
 
     (async () => {
       const L = (await import("leaflet")).default;
       if (cancelled || !mapRef.current) return;
-      map.flyToBounds(L.latLngBounds(zone.ring), { padding: [48, 48], duration: 0.7 });
+      // Descontando lo que tapan el panel (escritorio) o la barra de arriba (teléfono).
+      const wide = window.innerWidth >= 900;
+      map.flyToBounds(L.latLngBounds(focus.bounds), {
+        paddingTopLeft: wide ? [490, 140] : [24, 230],
+        paddingBottomRight: wide ? [100, 40] : [60, 250],
+        maxZoom: 13,
+        duration: 0.7,
+      });
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [ready, focusZoneId, zones]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir otra cosa
+  }, [ready, focus?.key]);
 
   // ── viewport follows the region filter ──────────────────────────────────
   useEffect(() => {

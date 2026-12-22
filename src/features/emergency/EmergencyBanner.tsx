@@ -11,7 +11,14 @@ import { activeEvents, type EmergencyEvent } from "@/domain/emergencyEvents";
  * El renglón cerrado las NOMBRA a todas —ninguna queda escondida tras la primera— y al
  * tocarlo se abre el detalle. `<details>` nativo: teclado y lector de pantalla incluidos.
  */
-export default function EmergencyBanner({ events }: { events: EmergencyEvent[] }) {
+export default function EmergencyBanner({
+  events,
+  onOpen,
+}: {
+  events: EmergencyEvent[];
+  /** Ver en el mapa la emergencia con todo lo conectado a ella. */
+  onOpen: (event: EmergencyEvent) => void;
+}) {
   const { t } = useI18n();
   const { regionLabel } = useSiteHelpers();
   const active = activeEvents(events);
@@ -33,9 +40,6 @@ export default function EmergencyBanner({ events }: { events: EmergencyEvent[] }
     </>
   );
 
-  // Una sola y sin mensaje: no hay nada que desplegar.
-  if (only && !only.message) return <div className="embanner embanner-row">{head}</div>;
-
   return (
     <details className="embanner">
       <summary className="embanner-row">
@@ -52,6 +56,17 @@ export default function EmergencyBanner({ events }: { events: EmergencyEvent[] }
               </>
             )}
             {e.message ? <p>{e.message}</p> : null}
+            <button
+              type="button"
+              className="embanner-go"
+              onClick={(ev) => {
+                ev.currentTarget.closest("details")?.removeAttribute("open");
+                onOpen(e);
+              }}
+            >
+              {t("focus.open")}
+              <Icon.chevron />
+            </button>
           </li>
         ))}
       </ul>
